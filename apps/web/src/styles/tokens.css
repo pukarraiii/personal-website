@@ -1,0 +1,90 @@
+/* Design tokens from the "Tarakhuk Pukar" design system (tokens.json). Change values there first,
+   then here. The brand is a proposal: palette, accent and typefaces are swappable (OI-02). */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #09090b;
+  --surface-1: #111113;
+  --surface-2: #18181b;
+  --surface-3: #222226;
+  --border: #27272a;
+  --border-strong: #3f3f46;
+  --border-input: #71717a;
+  --text: #fafafa;
+  --text-2: #a1a1aa;
+  --text-3: #8b8b94;
+  --accent: #00d9ff;
+  --accent-hover: #33e3ff;
+  --accent-fill: #00d9ff;
+  --on-accent: #04141a;
+  --accent-subtle: rgba(0, 217, 255, 0.12);
+  --danger: #f87171;
+  --danger-subtle: rgba(248, 113, 113, 0.1);
+  --success: #34d399;
+  --warning: #fbbf24;
+  --warning-subtle: rgba(251, 191, 36, 0.1);
+  --info: #60a5fa;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fafafa;
+  --surface-1: #ffffff;
+  --surface-2: #f4f4f5;
+  --surface-3: #e9e9ec;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --border-input: #8a8a93;
+  --text: #09090b;
+  --text-2: #52525b;
+  --text-3: #63636d;
+  --accent: #006f8c;
+  --accent-hover: #005a73;
+  --accent-fill: #007a99;
+  --on-accent: #ffffff;
+  --accent-subtle: rgba(0, 122, 153, 0.1);
+  --danger: #b91c1c;
+  --danger-subtle: rgba(185, 28, 28, 0.08);
+  --success: #15803d;
+  --warning: #b45309;
+  --warning-subtle: rgba(180, 83, 9, 0.1);
+  --info: #1d4ed8;
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-32: 128px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --section-pad: var(--space-12);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --section-pad: var(--space-16);
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --section-pad: var(--space-24);
+  }
+}

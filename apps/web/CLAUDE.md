@@ -111,3 +111,16 @@ pnpm --filter @app/web build
 - Do not use colour alone to convey state or required fields.
 - Do not add a UI or animation library without need; check size impact first.
 - Do not edit shadcn primitives in ways that break accessibility; re-check keyboard and focus after any change.
+
+## Design system (source of truth for the look)
+
+The visual design comes from the Claude design system artifact **"Design system: Dynamic Personal Professional Website"** (slug `9b967b04-588e-4d39-94df-964d20234dbc`; it is titled "Tarakhuk Pukar" inside). A second artifact, **"Admin access design system"** (`80f1fe41-4731-4585-968f-7ecf85c307c6`), covers the sign-in, session and account screens. **The two disagree** (typefaces, accent names, no-motion rule). When the sign-in screens are built, use the admin one for those screens only and ask the Owner which wins on any clash.
+
+Ported into the app:
+
+- `src/styles/tokens.css`: colour (dark default, light via `data-theme="light"`), spacing, radius, motion.
+- `src/styles/design-system.css`: `ds-*` component classes (wordmark, button, header, nav, footer, hero, eyebrow, skip link).
+- `src/app/globals.css`: Tailwind theme mapping (`bg-surface-2`, `text-text-2`, ...) and the type scale (`t-display`, `t-h1`, `t-h2`, `t-body-lg`, `t-small`).
+- `src/components/ui` (Wordmark, Button) and `src/components/layout` (SiteHeader, SiteFooter).
+
+Rules: change tokens, not screens; never hard-code a colour, font or size; one accent only; sentence case; placeholder content is labelled "Sample content, not production data"; no feature, section or status the SRS does not list. Fonts are Inter and JetBrains Mono through `next/font/google`. In this Next.js version an `error.tsx` receives `retry`, not `reset`.

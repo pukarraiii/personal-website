@@ -1,28 +1,91 @@
 @import "tailwindcss";
+@import "../styles/tokens.css";
+@import "../styles/design-system.css";
 
-/* Neutral placeholder tokens. Real palette and fonts are not supplied yet (OI-02). */
-:root {
-  --color-bg: #ffffff;
-  --color-fg: #111827;
-  --color-muted: #4b5563;
-  --color-accent: #1d4ed8;
+/* Tailwind utilities read the design tokens, so classes like bg-surface-2 and text-text-2 follow
+   the active theme. Do not hard-code colours, sizes or fonts in a screen. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-input: var(--border-input);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-fill: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --font-sans: var(--font-inter), "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 }
 
-@theme inline {
-  --color-background: var(--color-bg);
-  --color-foreground: var(--color-fg);
-  --color-muted: var(--color-muted);
-  --color-accent: var(--color-accent);
+html {
+  background: var(--bg);
 }
 
 body {
-  background: var(--color-background);
-  color: var(--color-foreground);
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/26px var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Type scale from tokens.json. Mobile sizes step down below 768px. */
+.t-display {
+  font: 600 36px/40px var(--font-sans);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.t-h1 {
+  font: 600 32px/38px var(--font-sans);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.t-h2 {
+  font: 600 26px/32px var(--font-sans);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.t-body-lg {
+  font: 400 17px/28px var(--font-sans);
+}
+.t-small {
+  font: 400 14px/22px var(--font-sans);
+}
+@media (min-width: 768px) {
+  .t-display {
+    font-size: 56px;
+    line-height: 60px;
+  }
+  .t-h1 {
+    font-size: 44px;
+    line-height: 48px;
+  }
+  .t-h2 {
+    font-size: 32px;
+    line-height: 40px;
+  }
+  .t-body-lg {
+    font-size: 18px;
+    line-height: 30px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
