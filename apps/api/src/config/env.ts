@@ -1,0 +1,35 @@
+import { z } from "zod";
+
+// The only place that reads process.env (apps/api/CLAUDE.md). Fails fast on bad config.
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  WEB_ORIGIN: z.string().url(),
+  DATABASE_URL: z.string().url(),
+  REVALIDATE_SECRET: z.string().min(16),
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.string().url(),
+  /** Set (e.g. ".pukarman.com.np") so the session cookie is shared with the web app on the same site. */
+  COOKIE_DOMAIN: z.string().optional(),
+  /** Used by the seed script only. */
+  OWNER_NAME: z.string().min(1).optional(),
+  OWNER_EMAIL: z.string().email().optional(),
+  OWNER_PASSWORD: z.string().optional(),
+  /** NFR-SEC-08: requests per minute per IP on sign-in and recovery routes. */
+  AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().optional(),
+});
+
+export type Env = z.infer<typeof schema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    const problems = result.error.issues
+      .map((i) => `  ${i.path.join(".")}: ${i.message}`)
+      .join("\n");
+    throw new Error(`Invalid environment settings:\n${problems}`);
+  }
+  return result.data;
+}

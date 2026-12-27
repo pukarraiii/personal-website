@@ -1,0 +1,113 @@
+# CLAUDE.md: Web application (`apps/web`)
+
+Applies to everything under `apps/web`. Read the root [CLAUDE.md](../../CLAUDE.md) first. References: [product & brand](../../docs/product.md), [requirements](../../docs/requirements.md), [quality & accessibility](../../docs/quality-and-security.md), [architecture](../../docs/architecture.md).
+
+## Role
+
+Renders the **Public Website** (server-prepared, fast, indexable) and the **Administration Dashboard**. It holds **no business rules** and **never connects to the database**; every read and write that matters goes through the API. Validation here is for user experience; the API is the authority.
+
+## Stack
+
+Next.js (App Router) · React · TypeScript strict · Tailwind CSS v4 · shadcn/ui (Radix-based) · React Hook Form + Zod resolvers (schemas from `@app/shared`) · Vitest + Testing Library · Playwright (+ axe for accessibility) · ESLint + Prettier.
+
+> **This is not the Next.js you may remember.** The scaffold's `AGENTS.md` warns that this Next.js version has breaking changes. Before writing routing, caching, data-fetching or config code, read the relevant guide in `node_modules/next/dist/docs/` and heed deprecation notices. Keep the `AGENTS.md` block that `next dev` generates.
+
+## Folder layout
+
+```
+apps/web/
+├── src/
+│   ├── app/
+│   │   ├── (public)/          public pages: home, about, services, portfolio, testimonials, contact, legal, [slug] custom pages
+│   │   ├── (dashboard)/admin/ Dashboard screens (all behind sign-in)
+│   │   ├── (auth)/            sign-in, second factor, recovery, reset
+│   │   ├── api/               only the protected revalidate handler (and nothing with business logic)
+│   │   ├── sitemap.ts, robots.ts, not-found.tsx, error.tsx, layout.tsx
+│   ├── components/
+│   │   ├── ui/                shadcn primitives (generated, lightly themed)
+│   │   ├── public/            page sections: Hero, ServiceCard, ProjectCard, CtaBand, Header, Footer
+│   │   ├── dashboard/         tables, editors, media picker, enquiry inbox
+│   │   └── forms/             shared form fields with accessible errors
+│   ├── lib/
+│   │   ├── api/               typed API client (the only place that calls fetch to the API)
+│   │   ├── i18n/              message catalogs (en) and helpers
+│   │   ├── theme/             design tokens loaded from site settings
+│   │   └── seo/               metadata, JSON-LD builders
+│   └── styles/ (globals.css, Tailwind theme tokens)
+├── e2e/                       Playwright tests
+├── public/                    static assets
+└── next.config.ts, eslint.config.mjs, .env.example
+```
+
+## Rules
+
+1. **Server Components by default.** Add `"use client"` only for real interactivity (forms, editor, menus). Keep client bundles small; public pages ship almost no JS beyond what they need.
+2. **Public pages are prepared on the server and cached**, refreshed by the API's publish call through the protected revalidate handler (secret from env, constant-time compare). Pages already prepared should keep serving if the API is briefly down (graceful degradation).
+3. **One API client** in `src/lib/api`. Components never call `fetch` on the API directly. The client uses shared types and parses responses with shared Zod schemas. Server-side calls forward the session cookie where needed; credentials are never exposed to client code.
+4. **No secrets in the browser.** Only variables prefixed `NEXT_PUBLIC_` reach the client, and they must be non-sensitive (site URL, API base URL). Everything else is server-only.
+5. **Never render untrusted HTML.** Avoid `dangerouslySetInnerHTML`. Rich text from the CMS is stored in a safe structured form or sanitised on the API and rendered through a vetted renderer. Enquiry text is displayed as plain text.
+6. **Forms:** React Hook Form + the shared Zod schema. Required fields are marked **in words, not colour alone**; errors name the field, say how to fix it, are announced to assistive tech (`aria-live` / `aria-describedby`), and keep the user's input (FR-CON-02..04). Consent checkbox is **never pre-ticked** and links to the privacy notice.
+7. **Sensitive Dashboard actions** (publish, delete, export personal data) show a confirmation (NFR-SAF-01); sign-in-again prompts appear when the API demands a fresh sign-in.
+8. **Text is not hardcoded in components.** Use message catalogs from `src/lib/i18n` so Nepali can be added later; layouts must tolerate longer strings and Devanagari (NFR-INT-05). Show dates in the site time zone (`Asia/Kathmandu` by default) through one formatting helper.
+9. **Theme from settings.** Colours, fonts and logo come from design tokens that site settings can override (NFR-FLX-03). Palette and logo are **not supplied yet (OI-02)**; use neutral tokens and a clearly marked placeholder. Do not invent a brand look.
+10. **Never fabricate Owner-supplied content** (testimonials, stats, client names, prices, legal text). Dev placeholders must be obviously fake and flagged so they cannot reach production.
+
+## Accessibility (WCAG 2.2 AA, public site and Dashboard)
+
+- Semantic landmarks, one `h1` per page, logical heading order, skip link, visible focus, full keyboard operation, no keyboard traps.
+- Contrast meets AA for all token combinations; touch targets ≥ 24 px (aim 44 px).
+- Every public image has alt text or is marked decorative; the editor blocks publishing without it (FR-CNT-10, FR-MED-07).
+- Respect `prefers-reduced-motion`. Animation, video and analytics are optional enhancements: if they fail, reading and sending an enquiry still work (NFR-COM-03).
+- Mobile first: design for **320 px** wide, then enlarge. No horizontal scroll at 320 px or 400 % zoom.
+- Test with axe in Playwright on every page type and with a keyboard-only pass for forms and the editor.
+
+## Performance targets (public pages, p75)
+
+LCP ≤ 2.5 s · INP ≤ 200 ms · CLS ≤ 0.1 · first load ≤ 1.5 MB (NFR-PER-01/02).
+
+- Use the framework image component with explicit width/height, responsive sizes and modern formats; lazy-load below the fold.
+- Self-host fonts, limit weights, use `font-display` and preload only what is needed.
+- No layout shift from late-loading content; reserve space.
+- Avoid third-party scripts. Analytics (when added) loads only after consent where required and must not block rendering.
+- Check with Lighthouse/Web Vitals before calling a page done.
+
+## SEO and sharing (DSC, SEO)
+
+Per-page title and description, canonical URL, Open Graph and X cards, JSON-LD (Person/ProfessionalService, Breadcrumb), generated `sitemap.xml` and `robots.txt`, a real 404 and error page, and 301s from former addresses (BR-06). Brand name "Tarakhuk Pukar" appears in page titles and cards.
+
+## Privacy and consent
+
+Cookie/consent banner with **accept and decline equally easy**; nothing non-essential (analytics, embeds) runs before a choice (FR-PRV-06). Cookie preferences stay reachable from the footer. Do not add trackers or ad pixels.
+
+## Dashboard specifics
+
+- All routes under `/admin` are protected by checking the session **on the server**; client-side hiding is never the only guard. A signed-out visit redirects to sign-in without revealing what exists.
+- Content editor: headings, lists, links, emphasis, quotes, images; autosave ≤ 30 s; preview of the draft; version list and restore; conflict message if another session changed the item (FR-CNT-*).
+- Lists support search, filter by state/category, sort and reorder (FR-CNT-12).
+- Idle session warning before the 30-minute expiry (value from API/config).
+
+## Testing
+
+- **Vitest + Testing Library** for components and helpers: forms, validation messages, formatting, i18n.
+- **Playwright** end-to-end for: visitor → enquiry (UC-02), sign-in with second factor (UC-03), publish a project (UC-04), restore a version (UC-05). Run axe on each page type. Test at 320 px and desktop widths.
+- Mock the API at the network boundary; keep a few tests against the real local API.
+
+## Commands (from repo root)
+
+```powershell
+pnpm --filter @app/web dev            # port 3000
+pnpm --filter @app/web typecheck
+pnpm --filter @app/web lint
+pnpm --filter @app/web test
+pnpm --filter @app/web test:e2e
+pnpm --filter @app/web build
+```
+
+## Do not
+
+- Do not import Prisma, Better Auth server code, or anything from `apps/api`.
+- Do not duplicate validation rules; import them from `@app/shared`.
+- Do not store tokens or session data in `localStorage`; the session is an HttpOnly cookie.
+- Do not use colour alone to convey state or required fields.
+- Do not add a UI or animation library without need; check size impact first.
+- Do not edit shadcn primitives in ways that break accessibility; re-check keyboard and focus after any change.

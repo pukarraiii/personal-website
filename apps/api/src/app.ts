@@ -1,0 +1,56 @@
+import { toNodeHandler } from "better-auth/node";
+import cors from "cors";
+import express from "express";
+import { rateLimit } from "express-rate-limit";
+import helmet from "helmet";
+import type { Env } from "./config/env.js";
+import type { Auth } from "./lib/auth.js";
+import { errorHandler, notFound } from "./middleware/errors.js";
+import { requirePermission, requireSession } from "./middleware/session.js";
+import { auditRouter } from "./modules/audit/routes.js";
+import type { AuditService } from "./modules/audit/service.js";
+import { accountRouter } from "./modules/auth/routes.js";
+import { healthRouter } from "./modules/health/routes.js";
+
+export interface AppDeps {
+  env: Env;
+  auth: Auth;
+  audit: AuditService;
+}
+
+// Builds the app without listening, so tests can call it in-process.
+export function createApp({ env, auth, audit }: AppDeps) {
+  const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", env.NODE_ENV === "production" ? 1 : false);
+  app.use(helmet());
+  app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
+  app.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }));
+
+  // NFR-SEC-08: tighter limit on sign-in and recovery. Better Auth must see the raw body, so
+  // it is mounted before express.json().
+  app.use(
+    "/api/v1/auth",
+    rateLimit({
+      windowMs: 60_000,
+      limit: env.AUTH_RATE_LIMIT_PER_MINUTE,
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+  );
+  app.all("/api/v1/auth/*splat", toNodeHandler(auth));
+
+  app.use(express.json({ limit: "100kb" }));
+  app.use("/api/v1/health", healthRouter);
+
+  // Everything under /admin needs a live session with a second factor, then a permission.
+  const admin = express.Router();
+  admin.use(requireSession(auth));
+  admin.use("/account", accountRouter);
+  admin.use("/audit", requirePermission("audit:read"), auditRouter(audit));
+  app.use("/api/v1/admin", admin);
+
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}

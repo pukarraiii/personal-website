@@ -1,0 +1,145 @@
+# CLAUDE.md: API server (`apps/api`)
+
+Applies to everything under `apps/api`. Read the root [CLAUDE.md](../../CLAUDE.md) first; this file adds API-specific rules. References: [architecture](../../docs/architecture.md), [requirements](../../docs/requirements.md), [data model](../../docs/data-model.md), [quality & security](../../docs/quality-and-security.md).
+
+## Role
+
+The API owns **all business rules, validation, authentication, authorisation, data access, scheduled tasks and external services**. The web app is a client and has no rules of its own. One modular Express application, not microservices.
+
+## Stack
+
+Node.js ≥ 22.12 · TypeScript (strict, ESM) · Express · Prisma → PostgreSQL (Neon) · Better Auth · Zod (schemas from `@app/shared`) · Vitest + supertest · tsx (dev) · tsup (build) · helmet · express-rate-limit · pino-style structured logging.
+
+Versions are pinned. Check the installed package's docs before using an API from memory (Express 5 and Prisma 7 changed behaviour).
+
+## Folder layout
+
+```
+apps/api/
+├── prisma/            schema.prisma, migrations/, seed.ts
+├── src/
+│   ├── server.ts      process start, graceful shutdown, scheduler start
+│   ├── app.ts         builds the Express app (no listen), used by tests
+│   ├── config/        env.ts (Zod-validated settings, fails fast), constants for *(proposed)* values
+│   ├── lib/           prisma client, auth instance, logger, clock, errors
+│   ├── middleware/    session, requirePermission, rateLimit, errorHandler, requestId
+│   ├── integrations/  blob/, mailer/, backupStorage/   (each behind an interface)
+│   ├── jobs/          scheduled tasks: publish due items, retention, e-mail retry
+│   └── modules/
+│       ├── auth/         AUT, ACC
+│       ├── content/      CNT, PGM, SVM, PRM, PFM, TSM, SEO, SET + public read endpoints
+│       ├── media/        MED
+│       ├── enquiries/    CON, ENQ
+│       ├── notifications/ NTF
+│       ├── insight/      DSH, ANL, AUD
+│       ├── data-protection/ BKP support, PRV, retention
+│       └── health/
+└── test/              integration tests (supertest), helpers, fixtures
+```
+
+Each module contains: `routes.ts` (HTTP only), `service.ts` (rules), `repository.ts` (Prisma queries), `schemas.ts` (only if not shared), `*.test.ts`. A module exports a small public surface from `index.ts`; **other modules import only that**, never another module's repository or internals (NFR-MNT-02).
+
+## Rules for routes, services and data
+
+1. **Thin routes.** Parse → validate with Zod → call service → map to response. No business rules or Prisma calls in a route.
+2. **Services enforce the rules** (state transitions, permission, consent, retention). Prisma is used only in repositories.
+3. **REST under `/api/v1`**, plural nouns, JSON only. Public endpoints live under `/api/v1/public/*`; management endpoints under `/api/v1/admin/*` and always require a session plus permission.
+4. **Deny by default.** A new admin route without `requireSession` + `requirePermission(...)` must fail a test. Unauthenticated access to an admin record returns the same response whether or not it exists (FR-ACC-04).
+5. **Validate every request body, query, param and header you use**, even if the web app validated it. Use `.strict()` object schemas so unknown fields are rejected. Never trust client-supplied IDs for ownership, state or role.
+6. **One error shape** for every failure: `{ error: { code, message, fieldErrors?, requestId } }`. Messages never leak stack traces, SQL, file paths or whether an account exists (FR-AUT-10). Log the detail, return the safe message.
+7. **Pagination, filtering and sorting are explicit** and bounded (max page size). No unbounded `findMany`.
+8. **Concurrency:** content updates carry a version/`updatedAt` check; conflicting writes get `409` (FR-CNT-13).
+9. **Idempotency:** the enquiry endpoint uses an idempotency key so a double submit creates one enquiry (FR-CON-10).
+10. **Dates:** store UTC (`timestamptz`), accept/return ISO 8601, convert for display only. Take time from an injectable clock so tests can control it (DR-03).
+11. **Audit:** publish, unpublish, delete, restore, sign-in events, settings and security changes, exports and restores write an audit entry in the same transaction as the change (FR-CNT-14, AUD).
+12. **Transactions** wrap multi-step writes (change + version snapshot + audit).
+
+## Authentication and sessions (Better Auth)
+
+- Single Owner, **public sign-up disabled**; the Owner is created by `prisma/seed.ts` from env values. Remove the seed password from `.env` afterwards.
+- Password then TOTP, recovery codes, passkeys (confirm OI-10). E-mail is never a second factor. Password rules and lock-out per [requirements](../../docs/requirements.md).
+- Cookies: `HttpOnly`, `Secure` in production, `SameSite=Lax` (or stricter), scoped to the Owner's domain. Session: 30 min idle, 12 h max _(proposed, from config)_. Revoke all other sessions on password change or reset.
+- CSRF protection on every state-changing admin request; CORS allows **only** the configured web origin(s), with credentials.
+- **Re-authentication gate** (fresh sign-in within a short window) on: password, e-mail or factor change, data export, backup restore (FR-AUT-15). Implement once as middleware and reuse.
+- Rate-limit sign-in, reset, enquiry, and every public write. Limits come from config.
+
+## Security checklist for every PR touching the API
+
+- [ ] New input validated with a strict Zod schema
+- [ ] Permission check present and tested (allowed, denied, unauthenticated)
+- [ ] No raw SQL string building; if raw SQL is unavoidable use parameters
+- [ ] No secret, token, password or personal data in logs or error bodies
+- [ ] Response contains only intended fields (no password verifier, no internal flags)
+- [ ] Rate limit considered for any public route
+- [ ] Output that may reach HTML is treated as data (enquiry text is plain text only, FR-ENQ-07)
+- [ ] Uploads: type from content, size limit, no execution, EXIF stripped, SVG sanitised or rejected (FR-MED-*)
+
+## Enquiries (high-risk, easy to get wrong)
+
+Validate server-side; require explicit un-pre-ticked consent and store notice version, time and source page; screen for spam without a puzzle and **keep** suspected spam in a spam folder; **persist before e-mail**; send owner notification and enquirer acknowledgement (acknowledgement must not repeat the message); retry failed mail ≥ 3 times with increasing delay then mark failed; if persistence fails return an error with direct-contact options, never success. No attachments.
+
+## Publishing and refresh
+
+Publishing saves, then calls the web app's protected refresh endpoint (`/api/revalidate`, shared secret from env, constant-time compare) so pages update within 60 s. A failed refresh must not roll back the publish; retry and log. Scheduled items are published by a job within 5 minutes of the chosen time.
+
+## Environment
+
+`src/config/env.ts` parses and validates `process.env` once at start and **exits with a clear message** if anything is missing or malformed. Every variable appears in `.env.example` with a placeholder and a comment. Never read `process.env` anywhere else.
+
+Expected groups: `DATABASE_URL` (pooled in production) + `DIRECT_URL` (migrations), `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `WEB_ORIGIN`, `REVALIDATE_URL` + `REVALIDATE_SECRET`, `RESEND_API_KEY` + sender address, `BLOB_READ_WRITE_TOKEN`, `OWNER_NAME/EMAIL/PASSWORD` (seed only), and _(proposed)_ tunables for sessions, lock-out and limits.
+
+## Database and migrations
+
+- Local database is the **Docker Postgres** from the root `compose.yaml` (`pnpm db:up`). `DATABASE_URL` and `DIRECT_URL` both point at it in dev; the production Neon URLs are never placed in a local env file.
+- Schema changes go through `prisma migrate dev` on the **Docker dev database**; commit the generated migration. **Never edit an applied migration**; add a new one.
+- Every table has `createdAt` and `updatedAt` (DR-07). Slugs are unique per content type via composite unique index (DR-01). Use `onDelete` rules deliberately (DR-02). Index foreign keys and every filtered/sorted column.
+- Seed and test data are fake. Never copy production data to dev (DR-08).
+- Production migrations use `prisma migrate deploy`, run by the Owner or CI, not ad hoc.
+
+## Testing (Vitest + supertest)
+
+- `app.ts` exports the app without listening so tests call it in-process.
+- Test against a **real PostgreSQL** (the Docker `db-test` container, in CI a service container), not mocks of Prisma. Tests use their own database name so they never touch dev data. Reset between tests with transactions or truncation.
+- Required coverage (NFR-MNT-03): sign-in flow, publish lifecycle (draft → scheduled → published → unpublished → trash → restore), enquiry submission including failure paths, and every permission boundary.
+- Fake the mailer, blob store and clock via their interfaces.
+- A bug fix starts with a failing test.
+
+## Commands (from repo root)
+
+```powershell
+pnpm --filter @app/api dev           # tsx watch, port 4000
+pnpm --filter @app/api typecheck
+pnpm --filter @app/api test
+pnpm --filter @app/api build
+pnpm --filter @app/api db:migrate    # Docker dev database only
+pnpm --filter @app/api db:seed
+```
+
+Health check: `GET /api/v1/health` (no secrets, no internals).
+
+## Do not
+
+- Do not put Prisma, auth logic or rules in the web app.
+- Do not add a dependency for something small; justify new packages and check their maintenance and advisories (NFR-SEC-06).
+- Do not log request bodies for enquiries, auth or uploads.
+- Do not catch and swallow errors; handle or rethrow to the error middleware.
+- Do not hardcode proposed limits (session length, lock-out, upload size, retention).
+- Do not disable or loosen helmet, CORS, cookie flags or rate limits to get a test to pass.
+
+## Auth slice status
+
+Built and tested (`pnpm --filter @app/api test`):
+
+- Prisma schema and `init` migration: Better Auth tables (user, session, account, verification, twoFactor), `login_throttle`, `audit_entry`. Prisma client is generated into `src/generated/prisma` (git-ignored, regenerated by the `pre*` scripts).
+- Better Auth mounted at `/api/v1/auth/*`: e-mail + password, sign-up **disabled**, TOTP + recovery codes, idle-timeout sessions, DB-checked on every request.
+- `src/config/policy.ts` holds every *(proposed)* auth number (password length, lock-out, session idle/max, reset-link life, fresh sign-in window).
+- Guards in `src/middleware/session.ts`: `requireSession` (401 for none/expired/revoked, 12 h absolute cap, 403 until a second factor is enrolled), `requirePermission`, `requireFreshSignIn` (built, not yet applied to any route).
+- Admin routes: `GET /api/v1/admin/account/me`, `GET /api/v1/admin/audit` (needs `audit:read`).
+- Failed sign-ins are counted per e-mail (even unknown ones) and lock after 5 for 15 min; every outcome is audited.
+- `pnpm db:seed` creates the one Owner from `OWNER_*` in `apps/api/.env`, refuses to create a second account, and is safe to re-run.
+
+Decisions taken: passkeys deferred (OI-10); password denylist is a small local list in `password-policy.ts`, to be replaced by a fuller or breached-password check; Better Auth telemetry is off.
+
+Not built yet: password reset and its e-mail, security alert e-mails, session list and "end session" routes, `requireFreshSignIn` on the sensitive routes (change password, export, restore), recovery-code sign-in test, web sign-in screens, passkeys.
+
+First run on a new machine: `pnpm install`, `pnpm db:up`, copy `apps/api/.env.example` to `apps/api/.env` and set real random secrets, `pnpm db:migrate`, set `OWNER_PASSWORD`, `pnpm db:seed`, remove `OWNER_PASSWORD`, `pnpm dev`. Tests create their own `professional_app_test` database in the same container.

@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* Neutral placeholder tokens. Real palette and fonts are not supplied yet (OI-02). */
+:root {
+  --color-bg: #ffffff;
+  --color-fg: #111827;
+  --color-muted: #4b5563;
+  --color-accent: #1d4ed8;
+}
+
+@theme inline {
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-fg);
+  --color-muted: var(--color-muted);
+  --color-accent: var(--color-accent);
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
