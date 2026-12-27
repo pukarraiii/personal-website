@@ -45,6 +45,28 @@ export const messages = {
     },
     passwordWrong: { title: "That password is not right.", detail: "Check it and try again." },
     signOutFailed: { title: "You could not be signed out.", detail: "Try again." },
+    // Same answer whether or not the address has an account (FR-AUT-10).
+    resetSent: {
+      title: "Check your email.",
+      detail:
+        "If that address belongs to the owner, a link is on its way. It works once and expires in 30 minutes.",
+    },
+    resetLinkInvalid: {
+      title: "This link is not valid or has expired.",
+      detail: "Ask for a new one. Each link works once.",
+    },
+    passwordRejected: {
+      title: "That password cannot be used.",
+      detail: "Choose a different one. Avoid common passwords and your email name.",
+    },
+    resetTooMany: {
+      title: "Too many tries.",
+      detail: "Your password was not changed. Try again later.",
+    },
+    passwordChanged: {
+      title: "Your password has been changed.",
+      detail: "Sign in with your new password.",
+    },
   },
   signIn: {
     title: "Sign in",
@@ -57,7 +79,30 @@ export const messages = {
     emailInvalid: "Enter a full email address, such as name@example.com.",
     passwordRequired: "Enter your password.",
     forgot: "Forgot your password?",
-    forgotUnavailable: "Password reset is not available yet.",
+  },
+  forgot: {
+    title: "Reset your password",
+    lead: "Enter your email address and we will send a link to choose a new one.",
+    email: "Email",
+    submit: "Send reset link",
+    submitting: "Sending…",
+    emailRequired: "Enter your email address.",
+    emailInvalid: "Enter a full email address, such as name@example.com.",
+    back: "Back to sign in",
+  },
+  reset: {
+    title: "Choose a new password",
+    lead: "Use at least 12 characters. A phrase of several words works well.",
+    password: "New password",
+    repeat: "Repeat new password",
+    submit: "Change password",
+    submitting: "Saving…",
+    tooShort: "Use at least 12 characters.",
+    tooLong: "Use at most 128 characters.",
+    required: "Enter a new password.",
+    repeatRequired: "Repeat the new password.",
+    mismatch: "The two passwords are not the same.",
+    requestAnother: "Ask for a new link",
   },
   verify: {
     title: "Enter your code",

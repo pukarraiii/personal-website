@@ -14,6 +14,9 @@ export const AUTH_POLICY = {
   sessionMaxSeconds: 12 * 60 * 60,
   /** FR-AUT-11 (proposed): password reset link validity in seconds (30 minutes). */
   resetLinkSeconds: 30 * 60,
+  /** FR-AUT-11 (proposed): reset-link requests allowed per IP per window, so the form cannot flood the inbox. */
+  resetRequestLimit: 5,
+  resetRequestWindowSeconds: 15 * 60,
   /** FR-AUT-15: how recent a sign-in must be for sensitive actions, in seconds. */
   freshSignInSeconds: 5 * 60,
 } as const;

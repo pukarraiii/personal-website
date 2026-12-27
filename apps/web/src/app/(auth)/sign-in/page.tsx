@@ -22,7 +22,11 @@ export default async function SignInPage({
       title={messages.signIn.title}
       lead={messages.signIn.lead}
       notices={
-        reason === "signed-out" ? <Notice problem={messages.problems.signedOut} /> : undefined
+        reason === "signed-out" ? (
+          <Notice problem={messages.problems.signedOut} />
+        ) : reason === "password-changed" ? (
+          <Notice tone="success" problem={messages.problems.passwordChanged} />
+        ) : undefined
       }
     >
       <SignInForm />

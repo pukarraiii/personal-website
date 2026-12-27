@@ -8,6 +8,8 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import type { AuditService } from "../modules/audit/service.js";
 import { checkPassword, PASSWORD_PROBLEM_MESSAGE } from "../modules/auth/password-policy.js";
 import type { LoginThrottle } from "../modules/auth/throttle.js";
+import { passwordChangedEmail, resetLinkEmail } from "../modules/auth/emails.js";
+import type { Mailer } from "../integrations/mailer/mailer.js";
 
 const PASSWORD_SET_PATHS = new Set(["/change-password", "/reset-password", "/set-password"]);
 
@@ -16,6 +18,7 @@ interface Deps {
   prisma: PrismaClient;
   audit: AuditService;
   throttle: LoginThrottle;
+  mailer: Mailer;
 }
 
 function clientInfo(headers: Headers | undefined) {
@@ -25,7 +28,7 @@ function clientInfo(headers: Headers | undefined) {
   };
 }
 
-export function createAuth({ env, prisma, audit, throttle }: Deps) {
+export function createAuth({ env, prisma, audit, throttle, mailer }: Deps) {
   const production = env.NODE_ENV === "production";
 
   return betterAuth({
@@ -45,6 +48,19 @@ export function createAuth({ env, prisma, audit, throttle }: Deps) {
       autoSignIn: false,
       revokeSessionsOnPasswordReset: true, // FR-AUT-12
       resetPasswordTokenExpiresIn: AUTH_POLICY.resetLinkSeconds, // FR-AUT-11
+      // Not awaited: answering faster or slower for a real account would reveal that it exists
+      // (FR-AUT-10). A failed send is logged; the request still gets the same answer.
+      sendResetPassword: async ({ user, url }) => {
+        void mailer
+          .send(resetLinkEmail(user.email, url, Math.round(AUTH_POLICY.resetLinkSeconds / 60)))
+          .catch((err: unknown) => console.error("reset e-mail failed", err));
+      },
+      // FR-AUT-12 and NTF: tell the Owner when the password changes.
+      onPasswordReset: async ({ user }) => {
+        void mailer
+          .send(passwordChangedEmail(user.email))
+          .catch((err: unknown) => console.error("password-changed e-mail failed", err));
+      },
     },
 
     session: {
@@ -55,6 +71,8 @@ export function createAuth({ env, prisma, audit, throttle }: Deps) {
     },
 
     advanced: {
+      // Always on: Better Auth skips origin checks under NODE_ENV=test unless this is explicit.
+      disableOriginCheck: false,
       useSecureCookies: production,
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax", secure: production },
       ...(env.COOKIE_DOMAIN
@@ -92,7 +110,19 @@ export function createAuth({ env, prisma, audit, throttle }: Deps) {
         }
         if (PASSWORD_SET_PATHS.has(ctx.path)) {
           const body = (ctx.body ?? {}) as { newPassword?: unknown };
-          const problem = checkPassword(String(body.newPassword ?? ""));
+          // On reset the signed-in user is unknown, so find the e-mail from the reset token.
+          let email: string | undefined;
+          if (ctx.path === "/reset-password") {
+            const token = String((ctx.body as { token?: unknown } | undefined)?.token ?? "");
+            const found = token
+              ? await ctx.context.internalAdapter.findVerificationValue(`reset-password:${token}`)
+              : null;
+            const user = found ? await ctx.context.internalAdapter.findUserById(found.value) : null;
+            email = user?.email;
+          } else {
+            email = ctx.context.session?.user.email;
+          }
+          const problem = checkPassword(String(body.newPassword ?? ""), email);
           if (problem) {
             throw new APIError("BAD_REQUEST", { message: PASSWORD_PROBLEM_MESSAGE[problem] });
           }
@@ -138,6 +168,7 @@ export function createAuth({ env, prisma, audit, throttle }: Deps) {
         }
         const audited: Record<string, string> = {
           "/sign-out": "auth.sign_out",
+          "/request-password-reset": "auth.password_reset_requested",
           "/change-password": "auth.password_changed",
           "/reset-password": "auth.password_reset",
           "/two-factor/enable": "auth.second_factor_enrolled",

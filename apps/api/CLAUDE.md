@@ -140,6 +140,8 @@ Built and tested (`pnpm --filter @app/api test`):
 
 Decisions taken: passkeys deferred (OI-10); password denylist is a small local list in `password-policy.ts`, to be replaced by a fuller or breached-password check; Better Auth telemetry is off.
 
-Not built yet: password reset and its e-mail, security alert e-mails, session list and "end session" routes, `requireFreshSignIn` on the sensitive routes (change password, export, restore), recovery-code sign-in test, web sign-in screens, passkeys.
+Password reset (FR-AUT-11/12) is built: Better Auth's `/request-password-reset` and `/reset-password`, link e-mail and a "password was changed" alert sent through the `Mailer` interface (`src/integrations/mailer`: SMTP for dev/Mailpit, `MemoryMailer` for tests, `UnconfiguredMailer` when no SMTP is set). Sends are not awaited so an unknown address answers as fast as a known one. Requests are limited per IP (`AUTH_POLICY.resetRequest*`, env `RESET_REQUEST_LIMIT`). `advanced.disableOriginCheck` is set to `false` explicitly because Better Auth skips origin checks under `NODE_ENV=test` otherwise. `MAIL_FROM` is a dev placeholder until OI-07 is decided; production refuses to start without `MAIL_FROM` and `SMTP_HOST`. The production mail provider (Resend) is not wired yet.
+
+Not built yet: the other security alert e-mails (unrecognised device, factor change, account lock), session list and "end session" routes, `requireFreshSignIn` on the sensitive routes (change password, export, restore), recovery-code sign-in test, passkeys.
 
 First run on a new machine: `pnpm install`, `pnpm db:up`, copy `apps/api/.env.example` to `apps/api/.env` and set real random secrets, `pnpm db:migrate`, set `OWNER_PASSWORD`, `pnpm db:seed`, remove `OWNER_PASSWORD`, `pnpm dev`. Tests create their own `professional_app_test` database in the same container.

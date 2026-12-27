@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { authenticatorCodeSchema, recoveryCodeSchema, signInSchema } from "./auth.js";
+import {
+  authenticatorCodeSchema,
+  forgotPasswordSchema,
+  newPasswordSchema,
+  recoveryCodeSchema,
+  signInSchema,
+} from "./auth.js";
 
 describe("sign-in schemas", () => {
   it("accepts an e-mail and any non-empty password", () => {
@@ -21,5 +27,25 @@ describe("sign-in schemas", () => {
   it("takes a recovery code of sensible length", () => {
     expect(recoveryCodeSchema.safeParse({ code: "abcde-12345" }).success).toBe(true);
     expect(recoveryCodeSchema.safeParse({ code: "abc" }).success).toBe(false);
+  });
+});
+
+describe("password reset schemas", () => {
+  it("takes an e-mail and nothing else", () => {
+    expect(forgotPasswordSchema.safeParse({ email: " a@b.co " }).success).toBe(true);
+    expect(forgotPasswordSchema.safeParse({ email: "nope" }).success).toBe(false);
+    expect(forgotPasswordSchema.safeParse({ email: "a@b.co", extra: 1 }).success).toBe(false);
+  });
+  it("enforces 12 to 128 characters (11, 12, 128, 129)", () => {
+    const ok = (n: number) =>
+      newPasswordSchema.safeParse({ password: "a".repeat(n), repeat: "a".repeat(n) }).success;
+    expect(ok(11)).toBe(false);
+    expect(ok(12)).toBe(true);
+    expect(ok(128)).toBe(true);
+    expect(ok(129)).toBe(false);
+  });
+  it("requires the repeat to match", () => {
+    const r = newPasswordSchema.safeParse({ password: "a".repeat(12), repeat: "b".repeat(12) });
+    expect(r.success).toBe(false);
   });
 });

@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signInSchema, type SignInInput } from "@app/shared";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -23,7 +24,6 @@ const fieldMessage = {
 export function SignInForm() {
   const router = useRouter();
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [help, setHelp] = useState(false);
   const {
     register,
     handleSubmit,
@@ -97,20 +97,9 @@ export function SignInForm() {
         <SubmitButton pending={isSubmitting} idle={m.submit} busy={m.submitting} />
       </form>
       <div className="tp-aside">
-        <button
-          type="button"
-          className="tp-textbtn"
-          aria-expanded={help}
-          aria-controls="forgot-help"
-          onClick={() => setHelp((v) => !v)}
-        >
+        <Link href="/forgot-password" className="tp-textbtn">
           {m.forgot}
-        </button>
-        {help ? (
-          <p id="forgot-help" className="tp-muted" style={{ marginTop: 4 }}>
-            {m.forgotUnavailable}
-          </p>
-        ) : null}
+        </Link>
       </div>
     </>
   );
