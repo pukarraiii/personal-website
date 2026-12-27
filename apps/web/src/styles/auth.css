@@ -1,0 +1,192 @@
+/* Sign-in family of screens. Layout follows the "Admin access" design system; every value reads a
+   token from tokens.css (the two design systems differ on fonts and accent names, see CLAUDE.md). */
+.auth {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--space-8) var(--space-5);
+}
+.auth__column {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.auth__brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-4);
+}
+.auth__title {
+  text-align: center;
+  margin: 0;
+}
+.auth__lead {
+  text-align: center;
+  color: var(--text-2);
+  margin: calc(var(--space-2) * -1) 0 var(--space-2);
+}
+.auth__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.auth__footer {
+  text-align: center;
+  font-size: 14px;
+  margin: 0;
+}
+.auth__footer a,
+.auth a.link,
+.auth button.link {
+  color: var(--accent);
+}
+.auth button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 44px;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.auth__aside {
+  text-align: center;
+}
+.auth__wait {
+  color: var(--text-2);
+  font-size: 14px;
+  text-align: center;
+  margin: 0;
+}
+
+.field__label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font: 500 14px/20px var(--font-sans);
+}
+.field__control {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  background: var(--surface-1);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-md);
+}
+.field__control:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.field--error .field__control {
+  border: 2px solid var(--danger);
+}
+.field__control input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.field__action {
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 500 14px/20px var(--font-sans);
+  cursor: pointer;
+}
+.field__hint {
+  margin: var(--space-2) 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+.field__error {
+  margin: var(--space-2) 0 0;
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 20px;
+}
+.field--code input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.2em;
+}
+
+.notice {
+  padding: 14px var(--space-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  font-size: 14px;
+  line-height: 20px;
+}
+.notice--error {
+  border-color: var(--danger);
+  background: var(--danger-subtle);
+}
+.notice--warning {
+  border-color: var(--warning);
+  background: var(--warning-subtle);
+}
+.notice__title {
+  margin: 0;
+  font-weight: 600;
+}
+.notice__body {
+  margin-top: var(--space-1);
+  color: var(--text-2);
+}
+
+.qr {
+  display: flex;
+  justify-content: center;
+}
+/* A QR code must keep a light quiet zone to scan, whatever the theme. */
+.qr img {
+  width: 192px;
+  height: 192px;
+  background: #fff;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+}
+.setup-key {
+  font: 500 14px/20px var(--font-mono);
+  word-break: break-all;
+  user-select: all;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  margin: 0;
+}
+.recovery-codes {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font: 500 14px/20px var(--font-mono);
+}
+.check {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  font-size: 14px;
+}
+.check input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: var(--accent-fill);
+}

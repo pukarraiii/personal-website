@@ -124,3 +124,7 @@ Ported into the app:
 - `src/components/ui` (Wordmark, Button) and `src/components/layout` (SiteHeader, SiteFooter).
 
 Rules: change tokens, not screens; never hard-code a colour, font or size; one accent only; sentence case; placeholder content is labelled "Sample content, not production data"; no feature, section or status the SRS does not list. Fonts are Inter and JetBrains Mono through `next/font/google`. In this Next.js version an `error.tsx` receives `retry`, not `reset`.
+
+## Sign-in screens (built)
+
+Routes: `/sign-in`, `/sign-in/verify` (authenticator code or recovery code), `/setup-authenticator` (password, QR and setup key, confirm code, recovery codes shown once), `/admin` (server-side session check, placeholder content, sign out). Browser calls go through `src/lib/api/auth-client.ts` (Better Auth client, `credentials: "include"`); server pages use `src/lib/api/account.ts`. Layout follows the Admin access design system; colours, fonts and accent come from the main system's tokens (styles in `src/styles/auth.css`). The Admin system's session lengths (2 h / 24 h), 15-character minimum and server-command password reset are **not** used: the SRS values in the API win. "Forgot your password?" is not shown until reset is built.
