@@ -1,5 +1,10 @@
 // Message catalog (NFR-INT-05). English only in v1.0; keep every user-facing string here so Nepali
 // can be added later. Strings that include a value use a {name} placeholder.
+export interface Problem {
+  title: string;
+  detail?: string;
+}
+
 export const messages = {
   brand: "Tarakhuk Pukar",
   common: {
@@ -10,8 +15,36 @@ export const messages = {
     showPasswordLabel: "Show password",
     hidePasswordLabel: "Hide password",
     errorSummaryTitle: "There is a problem",
-    serverStarting: "The server is starting.",
-    networkError: "Check your connection and try again.",
+    themeToLight: "Use light theme",
+    themeToDark: "Use dark theme",
+  },
+  // Notices: a headline and, where it helps, one line saying what to do (admin sign-in design).
+  problems: {
+    network: {
+      title: "The website could not be reached.",
+      detail: "Check your connection and try again.",
+    },
+    serverStarting: {
+      title: "The server is starting.",
+      detail: "This can take about a minute. Keep this page open.",
+    },
+    // One message for a wrong e-mail or a wrong password, so neither is confirmed (FR-AUT-04).
+    wrongDetails: {
+      title: "The email or password is incorrect.",
+      detail: "Check both and try again.",
+    },
+    locked: { title: "Too many failed sign-ins.", detail: "Try again later." },
+    signedOut: { title: "You have signed out.", detail: "Sign in again to continue." },
+    codeWrong: {
+      title: "That code is not right or has expired.",
+      detail: "Enter the newest code from the app.",
+    },
+    recoveryWrong: {
+      title: "That recovery code is not right.",
+      detail: "It may have been used already.",
+    },
+    passwordWrong: { title: "That password is not right.", detail: "Check it and try again." },
+    signOutFailed: { title: "You could not be signed out.", detail: "Try again." },
   },
   signIn: {
     title: "Sign in",
@@ -21,13 +54,10 @@ export const messages = {
     submit: "Sign in",
     submitting: "Signing in…",
     emailRequired: "Enter your email address.",
-    emailInvalid: "Enter an email address in the form name@example.com.",
+    emailInvalid: "Enter a full email address, such as name@example.com.",
     passwordRequired: "Enter your password.",
-    // One message for a wrong e-mail or a wrong password, so neither is confirmed (FR-AUT-04).
-    wrongDetails: "The email or password is not right. Check them and try again.",
-    locked: "Too many tries. Wait a few minutes, then try again.",
     forgot: "Forgot your password?",
-    forgotUnavailable: "Password reset by e-mail is not available yet.",
+    forgotUnavailable: "Password reset is not available yet.",
   },
   verify: {
     title: "Enter your code",
@@ -38,8 +68,6 @@ export const messages = {
     submitting: "Checking…",
     codeRequired: "Enter the 6-digit code.",
     codeInvalid: "The code must be 6 digits.",
-    codeWrong: "That code is not right or has expired. Enter the newest code.",
-    expired: "Your sign-in timed out. Sign in again.",
     useRecovery: "Use a recovery code instead",
     useApp: "Use the authenticator app instead",
     recoveryTitle: "Use a recovery code",
@@ -47,7 +75,6 @@ export const messages = {
     recoveryCode: "Recovery code",
     recoveryRequired: "Enter a recovery code.",
     recoveryInvalid: "Check the recovery code. It is longer than that.",
-    recoveryWrong: "That recovery code is not right or was already used.",
     startOver: "Start again",
   },
   setup: {
@@ -58,7 +85,6 @@ export const messages = {
     begin: "Continue",
     beginning: "Checking…",
     passwordRequired: "Enter your password.",
-    passwordWrong: "That password is not right.",
     scanTitle: "Add this site to your app",
     scanLead:
       "Scan the picture with your authenticator app. If you cannot scan it, type the key into the app instead.",
@@ -68,7 +94,6 @@ export const messages = {
     confirmHint: "Enter the 6-digit code the app now shows to finish.",
     confirm: "Turn on",
     confirming: "Turning on…",
-    codeWrong: "That code is not right or has expired. Enter the newest code.",
     recoveryTitle: "Save your recovery codes",
     recoveryLead:
       "These codes let you sign in if you lose your phone. Each works once. They are shown only now, so store them somewhere safe and private.",
@@ -82,7 +107,6 @@ export const messages = {
     placeholder: "Dashboard sections are added in later steps.",
     signOut: "Sign out",
     signingOut: "Signing out…",
-    signOutFailed: "You could not be signed out. Try again.",
   },
 } as const;
 

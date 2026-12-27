@@ -37,7 +37,9 @@ describe("SignInForm", () => {
     await userEvent.type(screen.getByLabelText(messages.signIn.email), "owner@example.com");
     await userEvent.type(screen.getByLabelText(messages.signIn.password), "wrong");
     await userEvent.click(screen.getByRole("button", { name: messages.signIn.submit }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(messages.signIn.wrongDetails);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      messages.problems.wrongDetails.title,
+    );
   });
 
   it("tells the owner when too many tries were made", async () => {
@@ -46,7 +48,7 @@ describe("SignInForm", () => {
     await userEvent.type(screen.getByLabelText(messages.signIn.email), "owner@example.com");
     await userEvent.type(screen.getByLabelText(messages.signIn.password), "x");
     await userEvent.click(screen.getByRole("button", { name: messages.signIn.submit }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(messages.signIn.locked);
+    expect(await screen.findByRole("status")).toHaveTextContent(messages.problems.locked.title);
   });
 
   it("toggles the password between hidden and shown", async () => {

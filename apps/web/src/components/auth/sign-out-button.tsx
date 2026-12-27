@@ -20,7 +20,7 @@ export function SignOutButton() {
     try {
       const { error } = await authClient.signOut();
       if (error) throw new Error("sign-out failed");
-      router.replace("/sign-in");
+      router.replace("/sign-in?reason=signed-out");
       router.refresh();
     } catch {
       setFailed(true);
@@ -30,10 +30,10 @@ export function SignOutButton() {
 
   return (
     <>
-      {failed ? <Notice tone="error">{m.signOutFailed}</Notice> : null}
+      {failed ? <Notice tone="error" problem={messages.problems.signOutFailed} /> : null}
       <button
         type="button"
-        className="ds-btn ds-btn--secondary"
+        className="tp-btn tp-btn--secondary"
         onClick={signOut}
         disabled={pending}
         aria-busy={pending || undefined}

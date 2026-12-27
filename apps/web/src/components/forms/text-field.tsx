@@ -2,6 +2,7 @@
 
 import { forwardRef, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { messages } from "../../lib/i18n/messages";
+import { Icon } from "./notice";
 
 interface FieldProps extends Omit<ComponentProps<"input">, "id"> {
   label: string;
@@ -11,8 +12,7 @@ interface FieldProps extends Omit<ComponentProps<"input">, "id"> {
   reveal?: boolean;
 }
 
-// Label above the control, error and hint linked with aria-describedby, error stated in words
-// (not colour alone). Required fields say so in the label text, not only by an asterisk.
+// Label above the control; error (icon + words) and hint linked with aria-describedby.
 export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextField(
   { label, error, hint, reveal, type = "text", className = "", ...input },
   ref,
@@ -28,7 +28,7 @@ export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextF
       <label className="field__label" htmlFor={id}>
         {label}
       </label>
-      <div className="field__control">
+      <div className="tp-input">
         <input
           {...input}
           ref={ref}
@@ -40,7 +40,7 @@ export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextF
         {reveal ? (
           <button
             type="button"
-            className="field__action"
+            className="tp-input__action"
             aria-pressed={shown}
             aria-label={
               shown ? messages.common.hidePasswordLabel : messages.common.showPasswordLabel
@@ -58,7 +58,8 @@ export const TextField = forwardRef<HTMLInputElement, FieldProps>(function TextF
       ) : null}
       {error ? (
         <p id={errorId} className="field__error">
-          <span aria-hidden="true">⚠</span> {error}
+          <Icon tone="error" />
+          <span>{error}</span>
         </p>
       ) : null}
     </div>

@@ -12,9 +12,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient, describeFailure } from "../../lib/api/auth-client";
-import { messages } from "../../lib/i18n/messages";
+import { messages, type Problem } from "../../lib/i18n/messages";
 import { Notice } from "../forms/notice";
+import { SubmitButton } from "../forms/submit-button";
 import { TextField } from "../forms/text-field";
+import { SlowNotice } from "./slow-notice";
 import { useSlowNotice } from "./use-slow-notice";
 
 const m = messages.verify;
@@ -24,25 +26,25 @@ export function VerifyForm() {
   return (
     <>
       {mode === "app" ? <CodeForm key="app" /> : <RecoveryForm key="recovery" />}
-      <p className="auth__aside">
+      <div className="tp-aside">
         <button
           type="button"
-          className="link"
+          className="tp-textbtn"
           onClick={() => setMode(mode === "app" ? "recovery" : "app")}
         >
           {mode === "app" ? m.useRecovery : m.useApp}
         </button>
-      </p>
+      </div>
     </>
   );
 }
 
 function useResultHandler() {
   const router = useRouter();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   return {
-    formError,
-    setFormError,
+    problem,
+    setProblem,
     done: () => {
       router.replace("/admin");
       router.refresh();
@@ -50,47 +52,46 @@ function useResultHandler() {
   };
 }
 
-function failureText(error: unknown, wrong: string): string {
+function failureProblem(error: unknown, wrong: Problem): Problem {
   const { status } = describeFailure(error);
-  if (status === 429) return messages.signIn.locked;
-  // The pending-sign-in cookie lasts a few minutes; after that the code step cannot continue.
+  if (status === 429) return messages.problems.locked;
+  // 400/401: the code is wrong, or the short-lived pending sign-in ended (then "Start again" helps).
   if (status === 401 || status === 400) return wrong;
-  return messages.common.networkError;
+  return messages.problems.network;
+}
+
+function ProblemNotice({ problem }: { problem: Problem }) {
+  return (
+    <Notice tone={problem === messages.problems.locked ? "warning" : "error"} problem={problem}>
+      <Link href="/sign-in">{m.startOver}</Link>
+    </Notice>
+  );
 }
 
 function CodeForm() {
-  const { formError, setFormError, done } = useResultHandler();
+  const { problem, setProblem, done } = useResultHandler();
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<AuthenticatorCodeInput>({
-    resolver: zodResolver(authenticatorCodeSchema),
-  });
+  } = useForm<AuthenticatorCodeInput>({ resolver: zodResolver(authenticatorCodeSchema) });
   const slow = useSlowNotice(isSubmitting);
 
   const onSubmit = handleSubmit(async ({ code }) => {
-    setFormError(null);
+    setProblem(null);
     try {
       const { error } = await authClient.twoFactor.verifyTotp({ code });
-      if (error) return setFormError(failureText(error, m.codeWrong));
+      if (error) return setProblem(failureProblem(error, messages.problems.codeWrong));
       done();
     } catch {
-      setFormError(messages.common.networkError);
+      setProblem(messages.problems.network);
     }
   });
 
-  const problem = errors.code?.message;
+  const issue = errors.code?.message;
   return (
-    <form className="auth__form" onSubmit={onSubmit} noValidate>
-      {formError ? (
-        <Notice tone="error">
-          {formError}{" "}
-          <Link href="/sign-in" className="link">
-            {m.startOver}
-          </Link>
-        </Notice>
-      ) : null}
+    <form className="tp-stack" onSubmit={onSubmit} noValidate>
+      {problem ? <ProblemNotice problem={problem} /> : null}
       <TextField
         className="field--code"
         label={m.code}
@@ -99,24 +100,17 @@ function CodeForm() {
         autoComplete="one-time-code"
         autoFocus
         spellCheck={false}
-        error={problem ? (problem === "required" ? m.codeRequired : m.codeInvalid) : undefined}
+        error={issue ? (issue === "required" ? m.codeRequired : m.codeInvalid) : undefined}
         {...register("code")}
       />
-      {slow ? <p className="auth__wait">{messages.common.serverStarting}</p> : null}
-      <button
-        type="submit"
-        className="ds-btn ds-btn--primary"
-        aria-busy={isSubmitting || undefined}
-        disabled={isSubmitting}
-      >
-        {isSubmitting ? m.submitting : m.submit}
-      </button>
+      <SlowNotice show={slow} />
+      <SubmitButton pending={isSubmitting} idle={m.submit} busy={m.submitting} />
     </form>
   );
 }
 
 function RecoveryForm() {
-  const { formError, setFormError, done } = useResultHandler();
+  const { problem, setProblem, done } = useResultHandler();
   const {
     register,
     handleSubmit,
@@ -125,46 +119,31 @@ function RecoveryForm() {
   const slow = useSlowNotice(isSubmitting);
 
   const onSubmit = handleSubmit(async ({ code }) => {
-    setFormError(null);
+    setProblem(null);
     try {
       const { error } = await authClient.twoFactor.verifyBackupCode({ code });
-      if (error) return setFormError(failureText(error, m.recoveryWrong));
+      if (error) return setProblem(failureProblem(error, messages.problems.recoveryWrong));
       done();
     } catch {
-      setFormError(messages.common.networkError);
+      setProblem(messages.problems.network);
     }
   });
 
-  const problem = errors.code?.message;
   return (
-    <form className="auth__form" onSubmit={onSubmit} noValidate>
-      <p className="auth__lead">{m.recoveryLead}</p>
-      {formError ? (
-        <Notice tone="error">
-          {formError}{" "}
-          <Link href="/sign-in" className="link">
-            {m.startOver}
-          </Link>
-        </Notice>
-      ) : null}
+    <form className="tp-stack" onSubmit={onSubmit} noValidate>
+      <p className="tp-muted">{m.recoveryLead}</p>
+      {problem ? <ProblemNotice problem={problem} /> : null}
       <TextField
         label={m.recoveryCode}
         autoComplete="off"
         autoCapitalize="none"
         autoFocus
         spellCheck={false}
-        error={problem ? m.recoveryInvalid : undefined}
+        error={errors.code ? m.recoveryInvalid : undefined}
         {...register("code")}
       />
-      {slow ? <p className="auth__wait">{messages.common.serverStarting}</p> : null}
-      <button
-        type="submit"
-        className="ds-btn ds-btn--primary"
-        aria-busy={isSubmitting || undefined}
-        disabled={isSubmitting}
-      >
-        {isSubmitting ? m.submitting : m.submit}
-      </button>
+      <SlowNotice show={slow} />
+      <SubmitButton pending={isSubmitting} idle={m.submit} busy={m.submitting} />
     </form>
   );
 }

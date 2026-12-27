@@ -12,9 +12,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient, describeFailure } from "../../lib/api/auth-client";
-import { messages } from "../../lib/i18n/messages";
-import { Notice } from "../forms/notice";
+import { messages, type Problem } from "../../lib/i18n/messages";
+import { Icon, Notice } from "../forms/notice";
+import { SubmitButton } from "../forms/submit-button";
 import { TextField } from "../forms/text-field";
+import { SlowNotice } from "./slow-notice";
 import { useSlowNotice } from "./use-slow-notice";
 
 const m = messages.setup;
@@ -48,7 +50,7 @@ export function SetupForm() {
 }
 
 function PasswordStep({ onDone }: { onDone: (e: Enrolment) => void }) {
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<Problem | null>(null);
   const {
     register,
     handleSubmit,
@@ -63,21 +65,23 @@ function PasswordStep({ onDone }: { onDone: (e: Enrolment) => void }) {
       if (error || !data) {
         const { status } = describeFailure(error);
         return setFormError(
-          status === 400 || status === 401 ? m.passwordWrong : messages.common.networkError,
+          status === 400 || status === 401
+            ? messages.problems.passwordWrong
+            : messages.problems.network,
         );
       }
       // The API sets up an authenticator app (never e-mail codes), so a totp answer is expected.
-      if (data.method !== "totp") return setFormError(messages.common.networkError);
+      if (data.method !== "totp") return setFormError(messages.problems.network);
       onDone({ totpURI: data.totpURI, backupCodes: data.backupCodes });
     } catch {
-      setFormError(messages.common.networkError);
+      setFormError(messages.problems.network);
     }
   });
 
   return (
-    <form className="auth__form" onSubmit={onSubmit} noValidate>
-      <p className="auth__lead">{m.passwordStep}</p>
-      {formError ? <Notice tone="error">{formError}</Notice> : null}
+    <form className="tp-stack" onSubmit={onSubmit} noValidate>
+      <p className="tp-muted">{m.passwordStep}</p>
+      {formError ? <Notice tone="error" problem={formError} /> : null}
       <TextField
         label={m.password}
         type="password"
@@ -86,15 +90,8 @@ function PasswordStep({ onDone }: { onDone: (e: Enrolment) => void }) {
         error={errors.password ? m.passwordRequired : undefined}
         {...register("password")}
       />
-      {slow ? <p className="auth__wait">{messages.common.serverStarting}</p> : null}
-      <button
-        type="submit"
-        className="ds-btn ds-btn--primary"
-        aria-busy={isSubmitting || undefined}
-        disabled={isSubmitting}
-      >
-        {isSubmitting ? m.beginning : m.begin}
-      </button>
+      <SlowNotice show={slow} />
+      <SubmitButton pending={isSubmitting} idle={m.begin} busy={m.beginning} />
     </form>
   );
 }
@@ -109,7 +106,7 @@ function secretFrom(uri: string): string {
 
 function ScanStep({ enrolment, onDone }: { enrolment: Enrolment; onDone: () => void }) {
   const [qr, setQr] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<Problem | null>(null);
   const {
     register,
     handleSubmit,
@@ -135,20 +132,22 @@ function ScanStep({ enrolment, onDone }: { enrolment: Enrolment; onDone: () => v
       if (error) {
         const { status } = describeFailure(error);
         return setFormError(
-          status === 400 || status === 401 ? m.codeWrong : messages.common.networkError,
+          status === 400 || status === 401
+            ? messages.problems.codeWrong
+            : messages.problems.network,
         );
       }
       onDone();
     } catch {
-      setFormError(messages.common.networkError);
+      setFormError(messages.problems.network);
     }
   });
 
   const key = secretFrom(enrolment.totpURI);
   return (
-    <form className="auth__form" onSubmit={onSubmit} noValidate>
-      <h2 className="t-h2">{m.scanTitle}</h2>
-      <p className="auth__lead">{m.scanLead}</p>
+    <form className="tp-stack" onSubmit={onSubmit} noValidate>
+      <h2 className="tp-subtitle">{m.scanTitle}</h2>
+      <p className="tp-muted">{m.scanLead}</p>
       {qr ? (
         <div className="qr">
           {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL generated in the browser */}
@@ -161,7 +160,7 @@ function ScanStep({ enrolment, onDone }: { enrolment: Enrolment; onDone: () => v
           <p className="setup-key">{key}</p>
         </div>
       ) : null}
-      {formError ? <Notice tone="error">{formError}</Notice> : null}
+      {formError ? <Notice tone="error" problem={formError} /> : null}
       <TextField
         className="field--code"
         label={m.confirmCode}
@@ -172,15 +171,8 @@ function ScanStep({ enrolment, onDone }: { enrolment: Enrolment; onDone: () => v
         error={errors.code ? messages.verify.codeInvalid : undefined}
         {...register("code")}
       />
-      {slow ? <p className="auth__wait">{messages.common.serverStarting}</p> : null}
-      <button
-        type="submit"
-        className="ds-btn ds-btn--primary"
-        aria-busy={isSubmitting || undefined}
-        disabled={isSubmitting}
-      >
-        {isSubmitting ? m.confirming : m.confirm}
-      </button>
+      <SlowNotice show={slow} />
+      <SubmitButton pending={isSubmitting} idle={m.confirm} busy={m.confirming} />
     </form>
   );
 }
@@ -197,9 +189,9 @@ function CodesStep({ codes }: { codes: string[] }) {
   };
 
   return (
-    <div className="auth__form">
-      <h2 className="t-h2">{m.recoveryTitle}</h2>
-      <p className="auth__lead">{m.recoveryLead}</p>
+    <div className="tp-stack">
+      <h2 className="tp-subtitle">{m.recoveryTitle}</h2>
+      <p className="tp-muted">{m.recoveryLead}</p>
       <ul className="recovery-codes">
         {codes.map((code) => (
           <li key={code}>{code}</li>
@@ -219,10 +211,11 @@ function CodesStep({ codes }: { codes: string[] }) {
       </label>
       {showError ? (
         <p id="ack-error" className="field__error" role="alert">
-          <span aria-hidden="true">⚠</span> {m.recoveryAckRequired}
+          <Icon tone="error" />
+          <span>{m.recoveryAckRequired}</span>
         </p>
       ) : null}
-      <button type="button" className="ds-btn ds-btn--primary" onClick={finish}>
+      <button type="button" className="tp-btn" onClick={finish}>
         {m.finish}
       </button>
     </div>

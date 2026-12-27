@@ -15,7 +15,7 @@ export default async function AdminHomePage() {
   if (account.status === "unavailable") {
     return (
       <AuthShell title={messages.dashboard.title}>
-        <Notice tone="error">{messages.common.networkError}</Notice>
+        <Notice tone="error" problem={messages.problems.network} />
       </AuthShell>
     );
   }
@@ -25,7 +25,7 @@ export default async function AdminHomePage() {
       title={messages.dashboard.title}
       lead={format(messages.dashboard.signedInAs, { name: account.user.name })}
     >
-      <Notice>{messages.dashboard.placeholder}</Notice>
+      <Notice title={messages.dashboard.placeholder} />
       <SignOutButton />
     </AuthShell>
   );
