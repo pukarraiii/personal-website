@@ -11,6 +11,7 @@
   --muted: #a9b1ba;
   --accent: #8fbcf5;
   --accent-hover: #abcdf9;
+  --accent-active: #78a9e8;
   --on-accent: #0f1113;
   --error: #ff9a90;
   --error-surface: #2c191a;
@@ -34,6 +35,7 @@
   --muted: #50575e;
   --accent: #14508f;
   --accent-hover: #0f3f73;
+  --accent-active: #0a3159;
   --on-accent: #ffffff;
   --error: #a8271d;
   --error-surface: #fdecea;
@@ -46,6 +48,34 @@
   --contour: #e6e9ed;
   --contour-strong: #cbd2d9;
   color-scheme: light;
+}
+
+/* First visit: follow the device (design system README). An explicit choice uses .light or no class. */
+@media (prefers-color-scheme: light) {
+  .tp.auto {
+    --bg: #ffffff;
+    --surface: #f6f7f9;
+    --raised: #eceff3;
+    --line: #d5dae0;
+    --control: #6b747e;
+    --text: #1b1e21;
+    --muted: #50575e;
+    --accent: #14508f;
+    --accent-hover: #0f3f73;
+    --accent-active: #0a3159;
+    --on-accent: #ffffff;
+    --error: #a8271d;
+    --error-surface: #fdecea;
+    --warning: #7a5300;
+    --warning-surface: #fff4da;
+    --success: #1b6b3a;
+    --success-surface: #e7f4eb;
+    --info-surface: #eaf2fb;
+    --disabled: #e4e7eb;
+    --contour: #e6e9ed;
+    --contour-strong: #cbd2d9;
+    color-scheme: light;
+  }
 }
 
 .tp {
@@ -70,6 +100,9 @@
 }
 .tp a:hover {
   color: var(--accent-hover);
+}
+.tp a:active {
+  color: var(--accent-active);
 }
 .tp a:focus-visible,
 .tp button:focus-visible,
@@ -238,12 +271,17 @@
   background: var(--accent-hover);
   border-color: var(--accent-hover);
 }
+.tp-btn:active:not(:disabled) {
+  background: var(--accent-active);
+  border-color: var(--accent-active);
+}
 .tp-btn--secondary {
   background: transparent;
   border-color: var(--control);
   color: var(--text);
 }
-.tp-btn--secondary:hover:not(:disabled) {
+.tp-btn--secondary:hover:not(:disabled),
+.tp-btn--secondary:active:not(:disabled) {
   background: var(--raised);
   border-color: var(--control);
 }

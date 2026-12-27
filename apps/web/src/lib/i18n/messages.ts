@@ -15,6 +15,7 @@ export const messages = {
     showPasswordLabel: "Show password",
     hidePasswordLabel: "Hide password",
     errorSummaryTitle: "There is a problem",
+    tryAgain: "Try again",
     themeToLight: "Use light theme",
     themeToDark: "Use dark theme",
   },
@@ -44,7 +45,10 @@ export const messages = {
       detail: "It may have been used already.",
     },
     passwordWrong: { title: "That password is not right.", detail: "Check it and try again." },
-    signOutFailed: { title: "You could not be signed out.", detail: "Try again." },
+    signOutFailed: {
+      title: "Sign-out was not confirmed. You may still be signed in.",
+      detail: "Check your connection and try again.",
+    },
     // Same answer whether or not the address has an account (FR-AUT-10).
     resetSent: {
       title: "Check your email.",
