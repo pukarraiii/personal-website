@@ -38,8 +38,11 @@ async function requestReset(email: string) {
 
 /** Reads the link from the e-mail, follows it the way a browser would, returns the token. */
 async function tokenFromEmail(): Promise<string> {
-  await vi.waitFor(() => expect(mailer.sent.length).toBeGreaterThan(0));
-  const url = /https?:\/\/\S+/.exec(mailer.sent[0]!.text)![0];
+  await vi.waitFor(() =>
+    expect(mailer.sent.some((m) => /Reset your password/.test(m.subject))).toBe(true),
+  );
+  const reset = mailer.sent.find((m) => /Reset your password/.test(m.subject))!;
+  const url = /https?:\/\/\S+/.exec(reset.text)![0];
   const path = new URL(url).pathname + new URL(url).search;
   const hop = await agent(t).get(path);
   expect(hop.status).toBe(302);

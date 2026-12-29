@@ -1,7 +1,9 @@
 import { AUTH_POLICY } from "../../config/policy.js";
+import { COMMON_PASSWORDS } from "./common-passwords.js";
 
-// FR-AUT-07: reject commonly used values. This is a local starter list; a fuller or
-// breached-password check can replace it behind the same function.
+// FR-AUT-07: reject commonly used values. A small hand-picked set plus a bundled public list of
+// common passwords (common-passwords.ts). A fuller or breached-password service could replace
+// this behind the same function.
 const COMMON = new Set(
   [
     "password1234",
@@ -21,6 +23,7 @@ const COMMON = new Set(
     "111111111111",
     "abcdefghijkl",
     "abcd12345678",
+    ...COMMON_PASSWORDS,
   ].map((p) => p.toLowerCase()),
 );
 

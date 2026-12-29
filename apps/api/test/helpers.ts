@@ -33,6 +33,7 @@ export function buildApp(
 export type TestApp = ReturnType<typeof buildApp>;
 
 export async function resetDatabase(t: TestApp) {
+  await t.auth.settle(); // background alert e-mails write audit entries too
   await t.prisma.$transaction([
     t.prisma.auditEntry.deleteMany(),
     t.prisma.loginThrottle.deleteMany(),

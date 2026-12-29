@@ -17,6 +17,8 @@ export const AUTH_POLICY = {
   /** FR-AUT-11 (proposed): reset-link requests allowed per IP per window, so the form cannot flood the inbox. */
   resetRequestLimit: 5,
   resetRequestWindowSeconds: 15 * 60,
+  /** FR-AUD-04 (proposed): audit entries are kept 12 months. The deletion job comes with the retention tasks. */
+  auditRetentionDays: 365,
   /** FR-AUT-15: how recent a sign-in must be for sensitive actions, in seconds. */
   freshSignInSeconds: 5 * 60,
 } as const;

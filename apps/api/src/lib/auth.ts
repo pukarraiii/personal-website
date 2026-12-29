@@ -9,8 +9,15 @@ import type { AuditService } from "../modules/audit/service.js";
 import { FRESH_SIGN_IN_PATHS, isFresh } from "../modules/auth/fresh.js";
 import { checkPassword, PASSWORD_PROBLEM_MESSAGE } from "../modules/auth/password-policy.js";
 import type { LoginThrottle } from "../modules/auth/throttle.js";
-import { passwordChangedEmail, resetLinkEmail } from "../modules/auth/emails.js";
-import type { Mailer } from "../integrations/mailer/mailer.js";
+import {
+  accountLockedEmail,
+  factorChangedEmail,
+  newDeviceEmail,
+  passwordChangedEmail,
+  resetLinkEmail,
+} from "../modules/auth/emails.js";
+import { describeDevice } from "../modules/auth/device.js";
+import type { Mailer, MailMessage } from "../integrations/mailer/mailer.js";
 
 const PASSWORD_SET_PATHS = new Set(["/change-password", "/reset-password", "/set-password"]);
 
@@ -32,7 +39,31 @@ function clientInfo(headers: Headers | undefined) {
 export function createAuth({ env, prisma, audit, throttle, mailer }: Deps) {
   const production = env.NODE_ENV === "production";
 
-  return betterAuth({
+  // FR-AUT-16: alerts are sent in the background so they never slow or change a response
+  // (an unknown e-mail must look the same as a known one), and a failed send is only logged.
+  // Background sends are tracked so a test (or a graceful shutdown) can wait for them: see settle().
+  const pending = new Set<Promise<unknown>>();
+  const background = (work: Promise<unknown>) => {
+    const job: Promise<unknown> = work.finally(() => pending.delete(job));
+    pending.add(job);
+  };
+  const notify = (kind: string, message: MailMessage, actorId: string | null) => {
+    background(
+      mailer
+        .send(message)
+        .then(() =>
+          audit.record({
+            actorId,
+            action: "auth.alert_sent",
+            outcome: "success",
+            detail: { kind },
+          }),
+        )
+        .catch((err: unknown) => console.error("security alert e-mail failed", err)),
+    );
+  };
+
+  const auth = betterAuth({
     appName: "Tarakhuk Pukar",
     baseURL: env.BETTER_AUTH_URL,
     basePath: "/api/v1/auth",
@@ -52,15 +83,19 @@ export function createAuth({ env, prisma, audit, throttle, mailer }: Deps) {
       // Not awaited: answering faster or slower for a real account would reveal that it exists
       // (FR-AUT-10). A failed send is logged; the request still gets the same answer.
       sendResetPassword: async ({ user, url }) => {
-        void mailer
-          .send(resetLinkEmail(user.email, url, Math.round(AUTH_POLICY.resetLinkSeconds / 60)))
-          .catch((err: unknown) => console.error("reset e-mail failed", err));
+        background(
+          mailer
+            .send(resetLinkEmail(user.email, url, Math.round(AUTH_POLICY.resetLinkSeconds / 60)))
+            .catch((err: unknown) => console.error("reset e-mail failed", err)),
+        );
       },
       // FR-AUT-12 and NTF: tell the Owner when the password changes.
       onPasswordReset: async ({ user }) => {
-        void mailer
-          .send(passwordChangedEmail(user.email))
-          .catch((err: unknown) => console.error("password-changed e-mail failed", err));
+        background(
+          mailer
+            .send(passwordChangedEmail(user.email))
+            .catch((err: unknown) => console.error("password-changed e-mail failed", err)),
+        );
       },
     },
 
@@ -159,6 +194,17 @@ export function createAuth({ env, prisma, audit, throttle, mailer }: Deps) {
               outcome: "failure",
               ...info,
             });
+            if (locked) {
+              // Only a real account gets the alert; the response is the same either way.
+              const owner = await prisma.user.findUnique({
+                where: { email: email.trim().toLowerCase() },
+                select: { id: true, email: true },
+              });
+              if (owner) {
+                const minutes = Math.round(AUTH_POLICY.lockSeconds / 60);
+                notify("account_locked", accountLockedEmail(owner.email, minutes), owner.id);
+              }
+            }
           } else if (!failed && email) {
             await throttle.reset(email);
           }
@@ -170,6 +216,34 @@ export function createAuth({ env, prisma, audit, throttle, mailer }: Deps) {
           session &&
           (ctx.path.startsWith("/two-factor/verify") || ctx.path === "/sign-in/email")
         ) {
+          // A code sent while already signed in finishes authenticator set-up; it is not a sign-in
+          // from a new device.
+          const enrolling = ctx.path === "/two-factor/verify-totp" && !!ctx.context.session;
+          if (!enrolling) {
+            // FR-AUT-16: a device is the browser and system. Compare with earlier sign-ins
+            // (their user agent is kept in the audit entries) before recording this one.
+            const device = describeDevice(info.userAgent);
+            const earlier = await prisma.auditEntry.findMany({
+              where: { actorId: session.user.id, action: "auth.sign_in", outcome: "success" },
+              select: { userAgent: true },
+              orderBy: { createdAt: "desc" },
+              take: 200,
+            });
+            const known = earlier.some((entry) => describeDevice(entry.userAgent) === device);
+            if (earlier.length > 0 && !known) {
+              notify(
+                "new_device",
+                newDeviceEmail(session.user.email, device, new Date()),
+                session.user.id,
+              );
+            }
+          } else {
+            notify(
+              "factor_enabled",
+              factorChangedEmail(session.user.email, "enabled", new Date()),
+              session.user.id,
+            );
+          }
           await audit.record({
             actorId: session.user.id,
             action: "auth.sign_in",
@@ -193,16 +267,38 @@ export function createAuth({ env, prisma, audit, throttle, mailer }: Deps) {
         };
         const action = audited[ctx.path];
         if (action) {
+          const actor = ctx.context.session?.user ?? ctx.context.newSession?.user ?? null;
           await audit.record({
-            actorId: ctx.context.session?.user.id ?? null,
+            actorId: actor?.id ?? null,
             action,
             outcome: failed ? "failure" : "success",
             ...info,
           });
+          // FR-AUT-16: tell the Owner about a password or second-factor change.
+          if (!failed && actor) {
+            const now = new Date();
+            const alerts: Record<string, MailMessage> = {
+              "/change-password": passwordChangedEmail(actor.email),
+              "/two-factor/disable": factorChangedEmail(actor.email, "disabled", now),
+              "/two-factor/generate-backup-codes": factorChangedEmail(
+                actor.email,
+                "codes_replaced",
+                now,
+              ),
+            };
+            const message = alerts[ctx.path];
+            if (message) notify(action, message, actor.id);
+          }
         }
       }),
     },
   });
+
+  /** Resolves when every background e-mail (and its audit entry) has finished. */
+  const settle = async () => {
+    while (pending.size > 0) await Promise.allSettled([...pending]);
+  };
+  return Object.assign(auth, { settle });
 }
 
 export type Auth = ReturnType<typeof createAuth>;

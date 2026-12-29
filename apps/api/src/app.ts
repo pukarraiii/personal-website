@@ -4,6 +4,7 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import type { Env } from "./config/env.js";
+import type { PrismaClient } from "./generated/prisma/client.js";
 import type { Auth } from "./lib/auth.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { requireTrustedOrigin } from "./middleware/origin.js";
@@ -12,16 +13,18 @@ import { AUTH_POLICY } from "./config/policy.js";
 import { auditRouter } from "./modules/audit/routes.js";
 import type { AuditService } from "./modules/audit/service.js";
 import { accountRouter } from "./modules/auth/routes.js";
+import { sessionsRouter } from "./modules/auth/sessions.js";
 import { healthRouter } from "./modules/health/routes.js";
 
 export interface AppDeps {
   env: Env;
   auth: Auth;
   audit: AuditService;
+  prisma: PrismaClient;
 }
 
 // Builds the app without listening, so tests can call it in-process.
-export function createApp({ env, auth, audit }: AppDeps) {
+export function createApp({ env, auth, audit, prisma }: AppDeps) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", env.NODE_ENV === "production" ? 1 : false);
@@ -60,6 +63,7 @@ export function createApp({ env, auth, audit }: AppDeps) {
   admin.use(requireTrustedOrigin(env.WEB_ORIGIN));
   admin.use(requireSession(auth));
   admin.use("/account", accountRouter);
+  admin.use("/account/sessions", sessionsRouter(prisma, audit));
   admin.use("/audit", requirePermission("audit:read"), auditRouter(audit));
   app.use("/api/v1/admin", admin);
 
