@@ -11,6 +11,16 @@ export interface AuditInput {
   detail?: Record<string, string | number | boolean | null>;
 }
 
+export interface AuditFilter {
+  limit: number;
+  /** Paging: only entries older than this. */
+  before?: Date | undefined;
+  from?: Date | undefined;
+  to?: Date | undefined;
+  action?: string | undefined;
+  outcome?: "success" | "failure" | undefined;
+}
+
 export class AuditService {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -35,9 +45,20 @@ export class AuditService {
     }
   }
 
-  async list(limit: number, before?: Date) {
+  /** FR-AUD-05: view and filter. Bounded: at most 100 rows a call, newest first. */
+  async list(filter: AuditFilter) {
+    const { limit, before, from, to, action, outcome } = filter;
+    const createdAt = {
+      ...(from ? { gte: from } : {}),
+      ...(to ? { lte: to } : {}),
+      ...(before ? { lt: before } : {}),
+    };
     return this.prisma.auditEntry.findMany({
-      where: before ? { createdAt: { lt: before } } : undefined,
+      where: {
+        ...(Object.keys(createdAt).length ? { createdAt } : {}),
+        ...(action ? { action } : {}),
+        ...(outcome ? { outcome } : {}),
+      },
       orderBy: { createdAt: "desc" },
       take: Math.min(Math.max(limit, 1), 100),
       select: {

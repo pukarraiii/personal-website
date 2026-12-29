@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Request, Response } from "express";
 import { requireFreshSignIn, requirePermission } from "../src/middleware/session.js";
+import { COMMON_PASSWORDS } from "../src/modules/auth/common-passwords.js";
 import { checkPassword } from "../src/modules/auth/password-policy.js";
 
 describe("password policy (FR-AUT-05..08)", () => {
@@ -13,6 +14,14 @@ describe("password policy (FR-AUT-05..08)", () => {
   });
   it("imposes no composition rules", () => {
     expect(checkPassword("alllowercaseletters")).toBeNull();
+  });
+  it("rejects 12+ character entries of the bundled common-password list, in any letter case", () => {
+    expect(COMMON_PASSWORDS.length).toBeGreaterThan(1000);
+    expect(COMMON_PASSWORDS.every((p) => [...p].length >= 12)).toBe(true);
+    expect(checkPassword("q1w2e3r4t5y6")).toBe("too_common");
+    expect(checkPassword("QWERTY123456")).toBe("too_common");
+    expect(checkPassword("startfinding")).toBe("too_common");
+    expect(checkPassword("an unusual long passphrase 91")).toBeNull();
   });
   it("rejects common passwords and the e-mail name", () => {
     expect(checkPassword("Password12345")).toBe("too_common");

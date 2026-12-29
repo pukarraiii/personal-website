@@ -179,3 +179,45 @@ describe("audit (AUD)", () => {
     expect((await a.get("/api/v1/admin/audit?limit=abc")).status).toBe(400);
   });
 });
+
+describe("audit log filters and integrity (FR-AUD-02, FR-AUD-05)", () => {
+  it("filters by action, outcome and time, and rejects unknown query fields", async () => {
+    await createOwner(t);
+    await signIn(agent(t), "wrong password entirely");
+    const { agent: a } = await signedInOwner(t);
+
+    const failed = await a.get("/api/v1/admin/audit?outcome=failure");
+    expect(failed.status).toBe(200);
+    const failedEntries = failed.body.entries as { action: string; outcome: string }[];
+    expect(failedEntries.length).toBeGreaterThan(0);
+    expect(failedEntries.every((e) => e.outcome === "failure")).toBe(true);
+
+    const byAction = await a.get("/api/v1/admin/audit?action=auth.sign_in");
+    expect(
+      (byAction.body.entries as { action: string }[]).every((e) => e.action === "auth.sign_in"),
+    ).toBe(true);
+
+    const future = new Date(Date.now() + 60_000).toISOString();
+    const none = await a.get(`/api/v1/admin/audit?from=${encodeURIComponent(future)}`);
+    expect(none.body.entries).toHaveLength(0);
+
+    expect((await a.get("/api/v1/admin/audit?outcome=maybe")).status).toBe(400);
+    expect(
+      (await a.get("/api/v1/admin/audit?action=" + encodeURIComponent("x; drop"))).status,
+    ).toBe(400);
+    expect((await a.get("/api/v1/admin/audit?unknown=1")).status).toBe(400);
+  });
+
+  it("offers no way to change or remove entries (FR-AUD-02)", async () => {
+    await createOwner(t);
+    const { agent: a } = await signedInOwner(t);
+    const before = await t.prisma.auditEntry.count();
+    for (const method of ["post", "put", "patch", "delete"] as const) {
+      const res = await a[method]("/api/v1/admin/audit");
+      expect(res.status).toBe(404);
+      const one = await a[method]("/api/v1/admin/audit/some-id");
+      expect(one.status).toBe(404);
+    }
+    expect(await t.prisma.auditEntry.count()).toBe(before);
+  });
+});

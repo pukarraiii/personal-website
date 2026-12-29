@@ -19,6 +19,6 @@ export function compose(env: Env, overrides: { mailer?: Mailer } = {}) {
       ? new SmtpMailer(env.SMTP_HOST, env.SMTP_PORT, env.MAIL_FROM ?? DEV_MAIL_FROM)
       : new UnconfiguredMailer());
   const auth = createAuth({ env, prisma, audit, throttle, mailer });
-  const app = createApp({ env, auth, audit });
+  const app = createApp({ env, auth, audit, prisma });
   return { app, prisma, auth, audit, throttle, mailer };
 }
