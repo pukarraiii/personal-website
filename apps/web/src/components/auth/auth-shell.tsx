@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { messages } from "../../lib/i18n/messages";
-
-const THEME_KEY = "tp-theme"; // a harmless display preference, never a credential
+import { useTheme } from "./use-theme";
 
 function Contours({ side }: { side: "left" | "right" }) {
   return (
@@ -47,34 +46,10 @@ export function AuthShell({
   children: ReactNode;
   footer?: boolean;
 }) {
-  // First visit follows the device; after the owner picks one, that choice is kept.
-  const [theme, setTheme] = useState<"auto" | "dark" | "light">("auto");
-  const [deviceLight, setDeviceLight] = useState(false);
-
-  useEffect(() => {
-    setDeviceLight(window.matchMedia("(prefers-color-scheme: light)").matches);
-    try {
-      const saved = localStorage.getItem(THEME_KEY);
-      if (saved === "light" || saved === "dark") setTheme(saved);
-    } catch {
-      /* storage blocked: keep following the device */
-    }
-  }, []);
-
-  const light = theme === "light" || (theme === "auto" && deviceLight);
-
-  const toggle = () => {
-    const next = light ? "dark" : "light";
-    setTheme(next);
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      /* ignore */
-    }
-  };
+  const { className, light, toggle } = useTheme();
 
   return (
-    <div className={`tp ${theme === "light" ? "light" : theme === "auto" ? "auto" : ""}`.trim()}>
+    <div className={`tp ${className}`.trim()}>
       <Contours side="left" />
       <div className="tp-col">
         <div className="tp-inner">

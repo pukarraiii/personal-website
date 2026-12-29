@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient, describeFailure } from "../../lib/api/auth-client";
 import { messages, type Problem } from "../../lib/i18n/messages";
+import { withNext } from "../../lib/safe-next";
 import { Notice } from "../forms/notice";
 import { SubmitButton } from "../forms/submit-button";
 import { TextField } from "../forms/text-field";
@@ -21,7 +22,8 @@ const fieldMessage = {
   password: { required: m.passwordRequired, invalid: m.passwordRequired },
 } as const;
 
-export function SignInForm() {
+// `next` is a path the server already checked with safeNext(); it is where to go after signing in.
+export function SignInForm({ next: returnTo }: { next?: string | null }) {
   const router = useRouter();
   const [problem, setProblem] = useState<Problem | null>(null);
   const {
@@ -51,8 +53,8 @@ export function SignInForm() {
       }
       // With a second factor enrolled the API asks for a code first (FR-AUT-01).
       const next = (data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect
-        ? "/sign-in/verify"
-        : "/admin";
+        ? withNext("/sign-in/verify", returnTo)
+        : (returnTo ?? "/admin");
       router.replace(next);
       router.refresh();
     } catch {

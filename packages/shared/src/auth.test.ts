@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   authenticatorCodeSchema,
+  changePasswordSchema,
   forgotPasswordSchema,
   newPasswordSchema,
   recoveryCodeSchema,
@@ -47,5 +48,30 @@ describe("password reset schemas", () => {
   it("requires the repeat to match", () => {
     const r = newPasswordSchema.safeParse({ password: "a".repeat(12), repeat: "b".repeat(12) });
     expect(r.success).toBe(false);
+  });
+});
+
+describe("change password schema", () => {
+  const good = {
+    current: "old passphrase one",
+    password: "a long new passphrase",
+    repeat: "a long new passphrase",
+  };
+  it("accepts a new password of 12 to 128 characters that is typed twice", () => {
+    expect(changePasswordSchema.safeParse(good).success).toBe(true);
+  });
+  it("rejects a short, mismatched, unchanged or missing-current password", () => {
+    expect(
+      changePasswordSchema.safeParse({ ...good, password: "short", repeat: "short" }).success,
+    ).toBe(false);
+    expect(
+      changePasswordSchema.safeParse({ ...good, repeat: "something else entirely" }).success,
+    ).toBe(false);
+    expect(
+      changePasswordSchema.safeParse({ ...good, password: good.current, repeat: good.current })
+        .success,
+    ).toBe(false);
+    expect(changePasswordSchema.safeParse({ ...good, current: "" }).success).toBe(false);
+    expect(changePasswordSchema.safeParse({ ...good, extra: 1 }).success).toBe(false);
   });
 });
