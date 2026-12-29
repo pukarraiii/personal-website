@@ -41,3 +41,21 @@ export const confirmPasswordSchema = z
   })
   .strict();
 export type ConfirmPasswordInput = z.infer<typeof confirmPasswordSchema>;
+
+/** FR-AUT-11: ask for a reset link. Only the e-mail is sent; the answer never says if it exists. */
+export const forgotPasswordSchema = z
+  .object({
+    email: z.string().trim().min(1, "required").email("invalid").max(254),
+  })
+  .strict();
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/** FR-AUT-05: new password, 12 to 128 characters. The API also applies its denylist (FR-AUT-06). */
+export const newPasswordSchema = z
+  .object({
+    password: z.string().min(12, "too_short").max(128, "too_long"),
+    repeat: z.string().min(1, "required"),
+  })
+  .strict()
+  .refine((value) => value.password === value.repeat, { path: ["repeat"], message: "mismatch" });
+export type NewPasswordInput = z.infer<typeof newPasswordSchema>;

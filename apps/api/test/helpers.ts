@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import supertest from "supertest";
 import { compose } from "../src/composition.js";
 import { loadEnv } from "../src/config/env.js";
+import { MemoryMailer, type Mailer } from "../src/integrations/mailer/mailer.js";
 import { checkPassword } from "../src/modules/auth/password-policy.js";
 
 export const TEST_DATABASE_URL =
@@ -12,7 +13,10 @@ export const WEB_ORIGIN = "http://localhost:3000";
 export const OWNER_EMAIL = "owner@example.test";
 export const OWNER_PASSWORD = "correct horse battery staple";
 
-export function buildApp() {
+export function buildApp(
+  extraEnv: Record<string, string> = {},
+  mailer: Mailer = new MemoryMailer(),
+) {
   const env = loadEnv({
     NODE_ENV: "test",
     WEB_ORIGIN,
@@ -21,8 +25,10 @@ export function buildApp() {
     BETTER_AUTH_SECRET: "test-better-auth-secret-0123456789abcdef",
     BETTER_AUTH_URL: "http://localhost:4000",
     AUTH_RATE_LIMIT_PER_MINUTE: "10000",
+    RESET_REQUEST_LIMIT: "10000",
+    ...extraEnv,
   });
-  return compose(env);
+  return compose(env, { mailer });
 }
 export type TestApp = ReturnType<typeof buildApp>;
 

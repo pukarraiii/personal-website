@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AuthShell } from "../../../components/auth/auth-shell";
+import { RetryButton } from "../../../components/auth/retry-button";
 import { SignOutButton } from "../../../components/auth/sign-out-button";
 import { Notice } from "../../../components/forms/notice";
 import { getAccount } from "../../../lib/api/account";
@@ -15,7 +16,10 @@ export default async function AdminHomePage() {
   if (account.status === "unavailable") {
     return (
       <AuthShell title={messages.dashboard.title}>
-        <Notice tone="error" problem={messages.problems.network} />
+        <div className="tp-stack">
+          <Notice tone="error" problem={messages.problems.network} />
+          <RetryButton />
+        </div>
       </AuthShell>
     );
   }

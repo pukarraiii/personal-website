@@ -33,12 +33,12 @@ export function SignOutButton() {
       {failed ? <Notice tone="error" problem={messages.problems.signOutFailed} /> : null}
       <button
         type="button"
-        className="tp-btn tp-btn--secondary"
+        className={failed ? "tp-btn" : "tp-btn tp-btn--secondary"}
         onClick={signOut}
         disabled={pending}
         aria-busy={pending || undefined}
       >
-        {pending ? m.signingOut : m.signOut}
+        {pending ? m.signingOut : failed ? messages.common.tryAgain : m.signOut}
       </button>
     </>
   );

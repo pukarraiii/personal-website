@@ -7,6 +7,7 @@ import type { Env } from "./config/env.js";
 import type { Auth } from "./lib/auth.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { requirePermission, requireSession } from "./middleware/session.js";
+import { AUTH_POLICY } from "./config/policy.js";
 import { auditRouter } from "./modules/audit/routes.js";
 import type { AuditService } from "./modules/audit/service.js";
 import { accountRouter } from "./modules/auth/routes.js";
@@ -34,6 +35,16 @@ export function createApp({ env, auth, audit }: AppDeps) {
     rateLimit({
       windowMs: 60_000,
       limit: env.AUTH_RATE_LIMIT_PER_MINUTE,
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+  );
+  // FR-AUT-11: a tight limit on reset requests, so the form cannot be used to flood an inbox.
+  app.use(
+    "/api/v1/auth/request-password-reset",
+    rateLimit({
+      windowMs: AUTH_POLICY.resetRequestWindowSeconds * 1000,
+      limit: env.RESET_REQUEST_LIMIT ?? AUTH_POLICY.resetRequestLimit,
       standardHeaders: true,
       legacyHeaders: false,
     }),
