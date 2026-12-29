@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { ButtonControl } from "../components/ui/button";
+import { ButtonControl } from "../../components/ui/button";
 
 // System page (PGS). In this Next.js version the recovery callback is `retry`.
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {

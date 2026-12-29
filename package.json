@@ -8,10 +8,12 @@
   "scripts": {
     "dev": "concurrently -k -n web,api -c magenta,cyan \"pnpm --filter @app/web dev\" \"pnpm --filter @app/api dev\"",
     "build": "pnpm --filter @app/shared build && pnpm --filter @app/api build && pnpm --filter @app/web build",
+    "pretypecheck": "pnpm --filter @app/shared build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "pretest": "pnpm --filter @app/shared build",
     "test": "pnpm -r --if-present test",
     "test:e2e": "pnpm --filter @app/web --if-present test:e2e",
     "db:up": "docker compose up -d db mail",
