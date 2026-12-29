@@ -1,11 +1,12 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import type { Env } from "../config/env.js";
 import { AUTH_POLICY } from "../config/policy.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { AuditService } from "../modules/audit/service.js";
+import { FRESH_SIGN_IN_PATHS, isFresh } from "../modules/auth/fresh.js";
 import { checkPassword, PASSWORD_PROBLEM_MESSAGE } from "../modules/auth/password-policy.js";
 import type { LoginThrottle } from "../modules/auth/throttle.js";
 import { passwordChangedEmail, resetLinkEmail } from "../modules/auth/emails.js";
@@ -108,6 +109,17 @@ export function createAuth({ env, prisma, audit, throttle, mailer }: Deps) {
             });
           }
         }
+        // FR-AUT-15: Better Auth only checks freshness on a few routes, so the password and
+        // second-factor routes are gated here. No session: the route itself answers 401.
+        if (FRESH_SIGN_IN_PATHS.has(ctx.path)) {
+          const current = await getSessionFromCtx(ctx);
+          if (current?.session && !isFresh(new Date(current.session.createdAt))) {
+            throw new APIError("FORBIDDEN", {
+              message: "Sign in again to continue.",
+              code: "REAUTHENTICATION_REQUIRED",
+            });
+          }
+        }
         if (PASSWORD_SET_PATHS.has(ctx.path)) {
           const body = (ctx.body ?? {}) as { newPassword?: unknown };
           // On reset the signed-in user is unknown, so find the e-mail from the reset token.
@@ -120,11 +132,15 @@ export function createAuth({ env, prisma, audit, throttle, mailer }: Deps) {
             const user = found ? await ctx.context.internalAdapter.findUserById(found.value) : null;
             email = user?.email;
           } else {
-            email = ctx.context.session?.user.email;
+            email = (await getSessionFromCtx(ctx))?.user.email;
           }
           const problem = checkPassword(String(body.newPassword ?? ""), email);
           if (problem) {
             throw new APIError("BAD_REQUEST", { message: PASSWORD_PROBLEM_MESSAGE[problem] });
+          }
+          // FR-AUT-12: a password change ends every other session, whatever the client asks for.
+          if (ctx.path === "/change-password") {
+            return { context: { body: { ...body, revokeOtherSessions: true } } };
           }
         }
       }),

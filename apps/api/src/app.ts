@@ -6,6 +6,7 @@ import helmet from "helmet";
 import type { Env } from "./config/env.js";
 import type { Auth } from "./lib/auth.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import { requireTrustedOrigin } from "./middleware/origin.js";
 import { requirePermission, requireSession } from "./middleware/session.js";
 import { AUTH_POLICY } from "./config/policy.js";
 import { auditRouter } from "./modules/audit/routes.js";
@@ -56,6 +57,7 @@ export function createApp({ env, auth, audit }: AppDeps) {
 
   // Everything under /admin needs a live session with a second factor, then a permission.
   const admin = express.Router();
+  admin.use(requireTrustedOrigin(env.WEB_ORIGIN));
   admin.use(requireSession(auth));
   admin.use("/account", accountRouter);
   admin.use("/audit", requirePermission("audit:read"), auditRouter(audit));
