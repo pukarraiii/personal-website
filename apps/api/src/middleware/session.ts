@@ -2,6 +2,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { AUTH_POLICY, ROLE_PERMISSIONS, type Permission } from "../config/policy.js";
 import type { Auth } from "../lib/auth.js";
+import { isFresh } from "../modules/auth/fresh.js";
 
 export interface AuthContext {
   user: { id: string; name: string; email: string; role: string; twoFactorEnabled: boolean };
@@ -74,8 +75,7 @@ export function requirePermission(permission: Permission): RequestHandler {
 /** FR-AUT-15: sensitive actions need a recent sign-in, not just a live session. */
 export const requireFreshSignIn: RequestHandler = (_req, res, next) => {
   const { session } = getAuthContext(res);
-  if (Date.now() - session.createdAt.getTime() <= AUTH_POLICY.freshSignInSeconds * 1000)
-    return next();
+  if (isFresh(session.createdAt)) return next();
   return res.status(403).json({
     error: { code: "reauthentication_required", message: "Sign in again to continue." },
   });
