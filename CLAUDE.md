@@ -17,7 +17,7 @@ Reference definitions (read the one for your task; do not paste them here):
 | [docs/quality-and-security.md](docs/quality-and-security.md) | NFR targets, OWASP/WCAG, compliance, open items OI-01..10                                                    |
 | [docs/srs-change-notes.md](docs/srs-change-notes.md)         | Deviations from the SRS and their approval status (SCN-01, SCN-02 approved). Add a row for any new deviation |
 
-The full source of truth is `../SRS Dynamic Personal Professional Website with CMS.docx` (TP-SRS-001 v1.1, draft). **If a requirement and these docs disagree, the SRS wins. Say so instead of silently choosing.**
+The full source of truth is `../requrement-document/SRS Dynamic Personal Professional Website with CMS.docx` (TP-SRS-001 v1.1, draft). **If a requirement and these docs disagree, the SRS wins. Say so instead of silently choosing.**
 
 ## What we are building
 
