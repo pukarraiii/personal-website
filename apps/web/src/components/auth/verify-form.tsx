@@ -13,6 +13,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { authClient, describeFailure } from "../../lib/api/auth-client";
 import { messages, type Problem } from "../../lib/i18n/messages";
+import { withNext } from "../../lib/safe-next";
 import { Notice } from "../forms/notice";
 import { SubmitButton } from "../forms/submit-button";
 import { TextField } from "../forms/text-field";
@@ -21,11 +22,15 @@ import { useSlowNotice } from "./use-slow-notice";
 
 const m = messages.verify;
 
-export function VerifyForm() {
+export function VerifyForm({ next }: { next?: string | null }) {
   const [mode, setMode] = useState<"app" | "recovery">("app");
   return (
     <>
-      {mode === "app" ? <CodeForm key="app" /> : <RecoveryForm key="recovery" />}
+      {mode === "app" ? (
+        <CodeForm key="app" next={next ?? null} />
+      ) : (
+        <RecoveryForm key="recovery" next={next ?? null} />
+      )}
       <div className="tp-aside">
         <button
           type="button"
@@ -39,14 +44,14 @@ export function VerifyForm() {
   );
 }
 
-function useResultHandler() {
+function useResultHandler(next: string | null) {
   const router = useRouter();
   const [problem, setProblem] = useState<Problem | null>(null);
   return {
     problem,
     setProblem,
     done: () => {
-      router.replace("/admin");
+      router.replace(next ?? "/admin");
       router.refresh();
     },
   };
@@ -60,16 +65,16 @@ function failureProblem(error: unknown, wrong: Problem): Problem {
   return messages.problems.network;
 }
 
-function ProblemNotice({ problem }: { problem: Problem }) {
+function ProblemNotice({ problem, next }: { problem: Problem; next: string | null }) {
   return (
     <Notice tone={problem === messages.problems.locked ? "warning" : "error"} problem={problem}>
-      <Link href="/sign-in">{m.startOver}</Link>
+      <Link href={withNext("/sign-in", next)}>{m.startOver}</Link>
     </Notice>
   );
 }
 
-function CodeForm() {
-  const { problem, setProblem, done } = useResultHandler();
+function CodeForm({ next }: { next: string | null }) {
+  const { problem, setProblem, done } = useResultHandler(next);
   const {
     register,
     handleSubmit,
@@ -91,7 +96,7 @@ function CodeForm() {
   const issue = errors.code?.message;
   return (
     <form className="tp-stack" onSubmit={onSubmit} noValidate>
-      {problem ? <ProblemNotice problem={problem} /> : null}
+      {problem ? <ProblemNotice problem={problem} next={next} /> : null}
       <TextField
         className="field--code"
         label={m.code}
@@ -109,8 +114,8 @@ function CodeForm() {
   );
 }
 
-function RecoveryForm() {
-  const { problem, setProblem, done } = useResultHandler();
+function RecoveryForm({ next }: { next: string | null }) {
+  const { problem, setProblem, done } = useResultHandler(next);
   const {
     register,
     handleSubmit,
@@ -132,7 +137,7 @@ function RecoveryForm() {
   return (
     <form className="tp-stack" onSubmit={onSubmit} noValidate>
       <p className="tp-muted">{m.recoveryLead}</p>
-      {problem ? <ProblemNotice problem={problem} /> : null}
+      {problem ? <ProblemNotice problem={problem} next={next} /> : null}
       <TextField
         label={m.recoveryCode}
         autoComplete="off"

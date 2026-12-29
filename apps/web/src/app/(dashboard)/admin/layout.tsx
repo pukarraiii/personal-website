@@ -21,9 +21,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return (
-    <main id="main" className={`${plexSans.variable} ${plexMono.variable}`}>
-      {children}
-    </main>
-  );
+  return <div className={`${plexSans.variable} ${plexMono.variable}`}>{children}</div>;
 }

@@ -59,3 +59,15 @@ export const newPasswordSchema = z
   .strict()
   .refine((value) => value.password === value.repeat, { path: ["repeat"], message: "mismatch" });
 export type NewPasswordInput = z.infer<typeof newPasswordSchema>;
+
+/** Change password while signed in: the current password, then the new one twice. */
+export const changePasswordSchema = z
+  .object({
+    current: z.string().min(1, "required").max(128),
+    password: z.string().min(12, "too_short").max(128, "too_long"),
+    repeat: z.string().min(1, "required"),
+  })
+  .strict()
+  .refine((value) => value.password === value.repeat, { path: ["repeat"], message: "mismatch" })
+  .refine((value) => value.password !== value.current, { path: ["password"], message: "same" });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

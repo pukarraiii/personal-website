@@ -1,11 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { AuthShell } from "../../../components/auth/auth-shell";
+import { AdminFrame } from "../../../components/admin/admin-frame";
 import { RetryButton } from "../../../components/auth/retry-button";
-import { SignOutButton } from "../../../components/auth/sign-out-button";
 import { Notice } from "../../../components/forms/notice";
 import { getAccount } from "../../../lib/api/account";
 import { format, messages } from "../../../lib/i18n/messages";
 
+export const metadata: Metadata = { title: messages.dashboard.title };
 export const dynamic = "force-dynamic";
 
 // Every /admin route checks the session on the server before drawing anything (FR-ACC-02).
@@ -15,22 +16,21 @@ export default async function AdminHomePage() {
   if (account.status === "second_factor_required") redirect("/setup-authenticator");
   if (account.status === "unavailable") {
     return (
-      <AuthShell title={messages.dashboard.title}>
+      <AdminFrame name="" title={messages.dashboard.title}>
         <div className="tp-stack">
           <Notice tone="error" problem={messages.problems.network} />
           <RetryButton />
         </div>
-      </AuthShell>
+      </AdminFrame>
     );
   }
 
   return (
-    <AuthShell
-      title={messages.dashboard.title}
-      lead={format(messages.dashboard.signedInAs, { name: account.user.name })}
-    >
+    <AdminFrame name={account.user.name} title={messages.dashboard.title}>
+      <p className="tp-muted" style={{ marginBottom: 20 }}>
+        {format(messages.dashboard.signedInAs, { name: account.user.name })}
+      </p>
       <Notice title={messages.dashboard.placeholder} />
-      <SignOutButton />
-    </AuthShell>
+    </AdminFrame>
   );
 }
