@@ -28,7 +28,6 @@ export function AdminFrame({
   const [open, setOpen] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -38,16 +37,8 @@ export function AdminFrame({
         button.current?.focus();
       }
     };
-    const onClick = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!menu.current?.contains(target) && !button.current?.contains(target)) setOpen(false);
-    };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onClick);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onClick);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   // Say "signed out" only once the server has ended the session.
@@ -88,7 +79,12 @@ export function AdminFrame({
           </svg>
         </button>
         {open ? (
-          <div ref={menu} id="account-menu" className="tp-menu">
+          // A transparent layer behind the menu: a click outside closes it, and the page under it
+          // cannot be clicked by accident (design: TopBar).
+          <div className="tp-menu-scrim" aria-hidden="true" onClick={() => setOpen(false)} />
+        ) : null}
+        {open ? (
+          <div id="account-menu" className="tp-menu">
             <div className="tp-menu__name">{name}</div>
             <Link href="/admin/settings" className="tp-menu__item" onClick={() => setOpen(false)}>
               {m.generalSettings}
@@ -108,7 +104,8 @@ export function AdminFrame({
           </div>
         ) : null}
       </header>
-      <main id="main" className="tp-main">
+      {/* While the menu is open the page under it cannot be reached (mouse, keyboard or screen reader). */}
+      <main id="main" className="tp-main" inert={open}>
         <div className={wide ? "tp-content tp-content--wide" : "tp-content"}>
           <h1 className="tp-page-title">{title}</h1>
           {signOutFailed ? (
