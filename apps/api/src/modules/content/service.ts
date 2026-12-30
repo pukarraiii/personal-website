@@ -1,6 +1,7 @@
 import {
   CONTENT_VERSIONS_KEPT,
   contentTypeToParam,
+  TRASH_RETENTION_DAYS,
   isReservedSlug,
   proposeSlug,
   publicPath,
@@ -260,6 +261,71 @@ export class ContentService {
       await this.audit(tx, actor, "content.version_restored", id, { number });
       return { value: await this.view(tx, id), tags: [] };
     });
+  }
+
+  // ---------- jobs ----------
+
+  /**
+   * Publishes scheduled items whose time has come (FR-CNT-04). Safe to run twice at once: each item
+   * is locked, re-checked, and published in its own transaction. Returns how many went live.
+   */
+  async publishDue(limit = 50): Promise<number> {
+    const now = this.deps.clock.now();
+    const ids = await this.repo.dueIds(this.repo.client, now, limit);
+    let published = 0;
+    for (const id of ids) {
+      const done = await this.write(async (tx) => {
+        if (!(await this.repo.lockDue(tx, id, now))) return { value: false, tags: [] };
+        const item = await this.mustFind(tx, id);
+        const problems = publishProblems({
+          type: item.type,
+          title: item.title,
+          slug: item.slug,
+          content: item.draft,
+        });
+        if (Object.keys(problems).length > 0) {
+          // It was complete when scheduled but is not now: back to Draft, and say so.
+          await this.save(tx, item, item.revision, { state: "DRAFT", scheduledFor: null });
+          await this.deps.audit.recordIn(tx, {
+            actorId: null,
+            action: "content.schedule_failed",
+            objectType: "content",
+            objectId: id,
+            outcome: "failure",
+            detail: { fields: Object.keys(problems).join(",") },
+          });
+          return { value: false, tags: [] };
+        }
+        const tags = await this.goLive(tx, item, null, "content.published", null);
+        return { value: true, tags };
+      });
+      if (done) published += 1;
+    }
+    return published;
+  }
+
+  /** Removes items that have been in Trash for 30 days or more (FR-CNT-11, BR-05). */
+  async purgeTrash(limit = 100): Promise<number> {
+    const cutoff = new Date(this.deps.clock.now().getTime() - TRASH_RETENTION_DAYS * 86_400_000);
+    const old = await this.repo.trashedBefore(this.repo.client, cutoff, limit);
+    let purged = 0;
+    for (const item of old) {
+      const done = await this.write(async (tx) => {
+        const { count } = await this.repo.deleteItem(tx, item.id);
+        if (count === 0) return { value: false, tags: [] };
+        await this.deps.audit.recordIn(tx, {
+          actorId: null,
+          action: "content.purged",
+          objectType: "content",
+          objectId: item.id,
+          outcome: "success",
+          detail: { type: item.type, slug: item.slug },
+        });
+        return { value: true, tags: [] };
+      });
+      if (done) purged += 1;
+    }
+    return purged;
   }
 
   // ---------- public reading (BR-01: only what is published) ----------
