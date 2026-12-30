@@ -67,6 +67,12 @@ Proof is in `apps/api/test/content-lifecycle.test.ts` unless stated. Rows marked
 | FR-ERR-04 a failure leaves data consistent | Must | T | Verified (content) | "changes nothing when the audit entry cannot be written" |
 | NFR-PER-07 change visible within 60 s | Must | T | Partly | Refresh chain verified: tags named after commit, sent to the web route with the shared secret, retried (1 s, 5 s, 30 s) and never blocking or undoing a publish (`revalidator.test.ts`); the route marks tags stale at once (`apps/web/test/revalidate-route.test.ts`; checked live against a real Next.js server). Pages that read these tags exist from Phase 5, where the time-to-visible is measured |
 | FR-ERR-03 a failing external service does not stop the rest | Must | T | Verified (refresh) | "a publish never depends on the web app" |
+| FR-SET-01 site name, brand mark, icon, colours, typefaces | Must | D | Partly | Name, colours and typeface built and tested (`settings.test.ts`, `settings-forms.test.tsx`, e2e `settings.spec.ts`). Colours start empty (no palette supplied, OI-02); the typeface list is proposed. Brand mark and icon wait for Media (Phase 3) |
+| FR-SET-02 contact details and social links | Must | D | Verified | `settings.test.ts` (https links only, blanks mean not set); e2e "saves contact details and shows them to visitors" |
+| FR-SET-06 retention periods, time zone, working days, maintenance mode | Must | D | Partly | Time zone, working days and maintenance mode saved and readable by visitors; retention periods come with the retention tasks (Phase 7). The public maintenance page and the use of the time zone by pages are Phase 5 |
+| FR-SET-07 warn about colours that fail contrast | Should | T | Verified | `shared/settings.test.ts` (WCAG ratios), `settings.test.ts` (warnings returned, never blocking), form test (warns as you type), e2e |
+| FR-SET-03, 04, 05, 08 notification addresses, consent wording, enquiry options, optional features | Must / Should | D, T | **Open** | Built with the features that use them (Phases 6 and 7) |
+| NFR-FLX-03 theme values from settings, not content | Should | D | Partly | Stored, validated and exposed through `/api/v1/public/settings`; the public site applies them in Phase 5 |
 
 ## Accessibility of the auth and Dashboard pages (NFR-INT-01)
 

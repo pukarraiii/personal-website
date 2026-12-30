@@ -16,6 +16,7 @@ import {
   type Revalidator,
 } from "./integrations/revalidator/revalidator.js";
 import { ContentRepository, ContentService } from "./modules/content/index.js";
+import { SettingsRepository, SettingsService } from "./modules/settings/index.js";
 import { DEV_MAIL_FROM } from "./config/env.js";
 import { UnconfiguredMailer, type Mailer } from "./integrations/mailer/mailer.js";
 import { SmtpMailer } from "./integrations/mailer/smtp.js";
@@ -57,7 +58,24 @@ export function compose(
     clock,
     afterCommit: overrides.afterCommit ?? refresh.dispatch,
   });
+  const settings = new SettingsService({
+    repo: new SettingsRepository(prisma),
+    audit,
+    afterCommit: overrides.afterCommit ?? refresh.dispatch,
+  });
   const scheduler = new Scheduler(content);
-  const app = createApp({ env, auth, audit, prisma, content });
-  return { app, prisma, auth, audit, throttle, mailer, content, clock, refresh, scheduler };
+  const app = createApp({ env, auth, audit, prisma, content, settings });
+  return {
+    app,
+    prisma,
+    auth,
+    audit,
+    throttle,
+    mailer,
+    content,
+    settings,
+    clock,
+    refresh,
+    scheduler,
+  };
 }

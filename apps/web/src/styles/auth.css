@@ -794,3 +794,41 @@
     display: none;
   }
 }
+
+/* General Settings: grouped controls and the colour preview. */
+.tp-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.tp-fieldset > legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+.tp-linkrow {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.tp-preview {
+  padding: 16px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+.tp-preview p + p {
+  margin-top: 8px;
+}
+
+/* Behind an open menu: catches outside clicks and keeps the page under it from being hit. */
+.tp-menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: transparent;
+}
