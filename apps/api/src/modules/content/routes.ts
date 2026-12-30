@@ -1,0 +1,161 @@
+import {
+  contentTypeFromParam,
+  contentTypeSchema,
+  createContentSchema,
+  listContentQuerySchema,
+  revisionSchema,
+  scheduleContentSchema,
+  updateContentSchema,
+} from "@app/shared";
+import { Router, type Request, type Response } from "express";
+import { z } from "zod";
+import { AppError, notFoundError } from "../../lib/errors.js";
+import { getAuthContext, requirePermission } from "../../middleware/session.js";
+import type { Actor, ContentService } from "./service.js";
+
+/** Strict validation of every body, query and parameter (apps/api/CLAUDE.md rule 5). */
+function parse<S extends z.ZodType>(schema: S, data: unknown): z.infer<S> {
+  const result = schema.safeParse(data);
+  if (result.success) return result.data;
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of result.error.issues) {
+    const key = issue.path.join(".") || "_";
+    (fieldErrors[key] ??= []).push(issue.message);
+  }
+  throw new AppError(400, "invalid_request", "Check the details and try again.", { fieldErrors });
+}
+
+const idParams = z.object({ id: z.string().min(1).max(64) }).strict();
+const versionParams = z
+  .object({ id: z.string().min(1).max(64), number: z.coerce.number().int().min(1) })
+  .strict();
+const proposalQuery = z
+  .object({ type: contentTypeSchema, title: z.string().trim().min(1).max(200) })
+  .strict();
+
+function actorOf(req: Request, res: Response): Actor {
+  return {
+    id: getAuthContext(res).user.id,
+    ipAddress: req.ip ?? null,
+    userAgent: req.get("user-agent") ?? null,
+  };
+}
+
+// Mounted behind requireSession and the trusted-origin check. Deny by default: content:manage.
+export function contentAdminRouter(service: ContentService) {
+  const router = Router();
+  router.use(requirePermission("content:manage"));
+
+  router.get("/", async (req, res) => {
+    const query = parse(listContentQuerySchema, req.query);
+    res.json({ items: await service.list(query) });
+  });
+
+  router.get("/slug-proposal", async (req, res) => {
+    const query = parse(proposalQuery, req.query);
+    res.json({ slug: await service.proposeUniqueSlug(query.type, query.title) });
+  });
+
+  router.post("/", async (req, res) => {
+    const input = parse(createContentSchema, req.body);
+    res.status(201).json(await service.create(actorOf(req, res), input));
+  });
+
+  router.get("/:id", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    res.json(await service.get(id));
+  });
+
+  // FR-CNT-03: the preview is the working copy, and it needs a signed-in session.
+  router.get("/:id/preview", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    res.json(await service.get(id));
+  });
+
+  router.patch("/:id", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    const input = parse(updateContentSchema, req.body);
+    res.json(await service.update(actorOf(req, res), id, input));
+  });
+
+  router.post("/:id/publish", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    const { revision } = parse(revisionSchema, req.body);
+    res.json(await service.publish(actorOf(req, res), id, revision));
+  });
+
+  router.post("/:id/schedule", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    const input = parse(scheduleContentSchema, req.body);
+    res.json(
+      await service.schedule(actorOf(req, res), id, input.revision, new Date(input.scheduledFor)),
+    );
+  });
+
+  router.post("/:id/unschedule", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    const { revision } = parse(revisionSchema, req.body);
+    res.json(await service.unschedule(actorOf(req, res), id, revision));
+  });
+
+  router.post("/:id/unpublish", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    const { revision } = parse(revisionSchema, req.body);
+    res.json(await service.unpublish(actorOf(req, res), id, revision));
+  });
+
+  router.post("/:id/trash", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    const { revision } = parse(revisionSchema, req.body);
+    res.json(await service.trash(actorOf(req, res), id, revision));
+  });
+
+  router.post("/:id/restore", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    const { revision } = parse(revisionSchema, req.body);
+    res.json(await service.restoreFromTrash(actorOf(req, res), id, revision));
+  });
+
+  router.get("/:id/versions", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    res.json({ versions: await service.versions(id) });
+  });
+
+  router.post("/:id/versions/:number/restore", async (req, res) => {
+    const { id, number } = parse(versionParams, req.params);
+    const { revision } = parse(revisionSchema, req.body);
+    res.json(await service.restoreVersion(actorOf(req, res), id, number, revision));
+  });
+
+  return router;
+}
+
+const publicPathQuery = z.object({ path: z.string().startsWith("/").max(200) }).strict();
+
+// Mounted at /api/v1/public. No session: visitors see only what is published (BR-01).
+export function contentPublicRouter(service: ContentService) {
+  const router = Router();
+
+  router.get("/content/:type", async (req, res) => {
+    const type = contentTypeFromParam(String(req.params["type"]));
+    if (!type) throw notFoundError();
+    res.json({ items: await service.listPublished(type) });
+  });
+
+  router.get("/content/:type/:slug", async (req, res) => {
+    const type = contentTypeFromParam(String(req.params["type"]));
+    const slug = String(req.params["slug"]);
+    if (!type || slug.length > 200) throw notFoundError();
+    res.json(await service.getPublished(type, slug));
+  });
+
+  // The web app asks here for a path it could not find: a former address redirects (BR-06).
+  router.get("/redirects", async (req, res) => {
+    const { path } = parse(publicPathQuery, req.query);
+    const found = await service.resolveRedirect(path);
+    if (!found) throw notFoundError();
+    res.json({ toPath: found.toPath, status: 301 });
+  });
+
+  return router;
+}

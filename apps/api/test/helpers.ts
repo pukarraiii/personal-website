@@ -3,6 +3,7 @@ import supertest from "supertest";
 import { compose } from "../src/composition.js";
 import { loadEnv } from "../src/config/env.js";
 import { MemoryMailer, type Mailer } from "../src/integrations/mailer/mailer.js";
+import type { Clock } from "../src/lib/clock.js";
 import { checkPassword } from "../src/modules/auth/password-policy.js";
 
 export const TEST_DATABASE_URL =
@@ -16,6 +17,7 @@ export const OWNER_PASSWORD = "correct horse battery staple";
 export function buildApp(
   extraEnv: Record<string, string> = {},
   mailer: Mailer = new MemoryMailer(),
+  extras: { clock?: Clock; afterCommit?: (tags: string[]) => void } = {},
 ) {
   const env = loadEnv({
     NODE_ENV: "test",
@@ -28,12 +30,15 @@ export function buildApp(
     RESET_REQUEST_LIMIT: "10000",
     ...extraEnv,
   });
-  return compose(env, { mailer });
+  return compose(env, { mailer, ...extras });
 }
 export type TestApp = ReturnType<typeof buildApp>;
 
 export async function resetDatabase(t: TestApp) {
   await t.auth.settle(); // background alert e-mails write audit entries too
+  await t.prisma.$executeRawUnsafe(
+    `truncate "content_item", "content_version", "redirect", "site_setting" cascade`,
+  );
   await t.prisma.$transaction([
     t.prisma.auditEntry.deleteMany(),
     t.prisma.loginThrottle.deleteMany(),
@@ -121,4 +126,18 @@ export async function signedInOwner(t: TestApp) {
   if (verify.status !== 200)
     throw new Error(`verify failed: ${verify.status} ${JSON.stringify(verify.body)}`);
   return { agent: a, secret, backupCodes: enable.body.backupCodes as string[] };
+}
+
+/** A clock the test moves by hand. */
+export class FakeClock implements Clock {
+  constructor(private current = new Date("2026-12-30T10:00:00.000Z")) {}
+  now(): Date {
+    return new Date(this.current);
+  }
+  set(date: Date) {
+    this.current = new Date(date);
+  }
+  advance(ms: number) {
+    this.current = new Date(this.current.getTime() + ms);
+  }
 }

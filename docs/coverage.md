@@ -39,6 +39,33 @@ Test locations: API tests in `apps/api/test/`, web component tests in `apps/web/
 | FR-AUD-04 retained 12 months (proposed) | Must | T | **Open** | Only the setting exists (`AUTH_POLICY.auditRetentionDays`). The deletion job is part of the retention tasks (Phase 7) |
 | FR-AUD-05 view and filter the log | Should | D | Verified | `auth.test.ts` "filters by action, outcome and time"; e2e `account.spec.ts` "shows the audit log read-only, with filters" |
 
+## Phase 2: content lifecycle (CNT and related)
+
+Proof is in `apps/api/test/content-lifecycle.test.ts` unless stated. Rows marked **Partly** are finished in the phase named.
+
+| ID | Pri. | Method | Status | Proof |
+|---|---|---|---|---|
+| FR-CNT-01 exactly one state | Must | T | Verified | "states and transitions"; the database enums match the shared lists |
+| FR-CNT-02 draft changes do not alter the live copy | Must | T | Verified | "keeps showing the old text while a published item is edited" |
+| FR-CNT-03 preview needs a session | Must | T | Partly | API verified ("previews the working copy for a signed-in owner only"); the preview screen comes with the editors (Phase 4) |
+| FR-CNT-04 scheduled publication within 5 minutes | Should | T | Partly | Scheduling verified; the job that publishes when due is PR B |
+| FR-CNT-05 times in the site time zone | Must | T | Partly | Times are stored and returned in UTC; entering and showing them in Asia/Kathmandu is in the editors (Phase 4) |
+| FR-CNT-06 last 20 versions with author and time | Should | T | Verified | "keeps the last 20 and never drops the live one", "keeps a version on save and publish" |
+| FR-CNT-07 view and restore a version as a new draft | Should | T | Verified (API) | "restores an earlier version into the working copy only (UC-05)"; the browser test comes with the editors |
+| FR-CNT-08 autosave at most 30 s apart | Should | T | Partly | The API takes autosaves without making versions; the 30-second timer is in the editor (Phase 4) |
+| FR-CNT-09 editor with safe markup | Must | T | **Open** | Editor and sanitising: Phase 4 |
+| FR-CNT-10 publishing blocked when required fields are missing | Must | T | Partly | Shared rules verified ("refuses to publish an item that is not complete"); each type's own fields, alt text and warnings: Phase 4 |
+| FR-CNT-11 delete moves to Trash, 30 days | Must | T | Partly | Trash and restore verified; the 30-day removal is PR B |
+| FR-CNT-12 lists with search, filter, sort, reorder | Must | D | **Open** | Phase 4 |
+| FR-CNT-13 two editors cannot overwrite each other | Should | T | Verified | "two editors" (stale save and simultaneous saves) |
+| FR-CNT-14 publish, unpublish, delete, restore audited | Must | T | Verified | "records publish, unpublish, trash and restore"; written in the same transaction |
+| FR-PGM-08 slug proposed, editable, unique | Must | T | Verified | "creating items" |
+| FR-SEO-04 redirects, no loops | Should | T | Partly | Automatic redirects with no chains or loops verified ("never leaves chains or loops"); the screen to view and maintain redirects: Phase 4 |
+| BR-01 only Published content is visible | Must | T | Verified | "publishing and what visitors see"; public responses carry no draft or internal fields |
+| BR-06 changed addresses redirect | Must | T | Verified | "addresses and redirects" |
+| FR-ERR-04 a failure leaves data consistent | Must | T | Verified (content) | "changes nothing when the audit entry cannot be written" |
+| NFR-PER-07 change visible within 60 s | Must | T | Partly | The API names the cache tags after commit (verified); the refresh call and web route are PR B |
+
 ## Accessibility of the auth and Dashboard pages (NFR-INT-01)
 
 `apps/web/e2e/accessibility.spec.ts` runs axe (WCAG 2.0, 2.1 and 2.2 level A and AA rules) on sign-in, code step, forgot password, reset password (form and dead link), authenticator set-up (both steps), Overview, Account Settings, Audit log, the account menu and the sign-in-again dialog. Each runs at 320 px and 1280 px, in dark and light, and checks for no sideways scrolling at 320 px. **This is automated checking only.** It does not replace the full accessibility assessment (keyboard-only and screen reader pass) required before launch (SRS acceptance criterion 5).
