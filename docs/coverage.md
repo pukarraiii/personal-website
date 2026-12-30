@@ -1,0 +1,48 @@
+# Requirement coverage
+
+Which tests prove which requirements. Updated at the end of each build phase. The SRS (TP-SRS-001 v1.1) holds the requirement text and the verification method: **T** test, **D** demonstration, **I** inspection, **A** analysis. Priority: **Must** or **Should** (Could items are not in 1.0).
+
+Status: **Verified** (a passing automated test or a recorded inspection), **Deferred** (needs the Owner's written agreement), **Open** (not built yet).
+
+Test locations: API tests in `apps/api/test/`, web component tests in `apps/web/test/`, end-to-end and accessibility tests in `apps/web/e2e/`.
+
+## Phase 1: sign-in, access and audit (AUT, ACC, AUD)
+
+| ID | Pri. | Method | Status | Proof |
+|---|---|---|---|---|
+| FR-AUT-01 sign-in needs e-mail, password, then a second factor | Must | T | Verified | `auth.test.ts` "requires the authenticator code after the password once enrolled", "refuses a signed-in session until the second factor is enrolled"; e2e `sign-in.spec.ts` |
+| FR-AUT-02 authenticator code; e-mail never a factor | Must | T | Verified | `auth.test.ts` (TOTP flow; no e-mail code configured); e2e `sign-in.spec.ts` |
+| FR-AUT-03 passkeys | Should | T | **Deferred** | Not built. Needs the Owner's written agreement to defer; asks OI-10 (passkeys at launch?) |
+| FR-AUT-04 recovery codes, single use, replaceable | Must | T | Verified | `sessions-alerts.test.ts` "recovery codes" (3 tests); e2e `recovery.spec.ts`, `account.spec.ts` "replaces the recovery codes" |
+| FR-AUT-05 12 to 128 characters, any Unicode | Must | T | Verified | `policy.test.ts` "enforces length only"; `packages/shared` `auth.test.ts` |
+| FR-AUT-06 no composition rules, no periodic change | Must | T | Verified | `policy.test.ts` "imposes no composition rules" |
+| FR-AUT-07 common and compromised passwords refused | Must | T | Verified | `policy.test.ts` (bundled 12+ character list); `password-reset.test.ts`, `fresh-signin.test.ts` (policy on reset and change) |
+| FR-AUT-08 no hints or security questions | Must | I | Verified | Inspection of the sign-in, reset and set-up screens: no such fields |
+| FR-AUT-09 lock after repeated failures | Must | T | Verified | `auth.test.ts` "locks sign-in after repeated failures", "locks an unknown e-mail the same way" |
+| FR-AUT-10 messages never reveal what was wrong | Must | T | Verified | `auth.test.ts` "same answer for a wrong password and an unknown e-mail"; `password-reset.test.ts`; e2e `sign-in.spec.ts` "one message" |
+| FR-AUT-11 reset link: single use, 30 minutes, keeps the second factor | Must | T | Verified | `password-reset.test.ts`; e2e `recovery.spec.ts` (reset, then the code is still asked for; link dead after use) |
+| FR-AUT-12 reset or change ends other sessions | Must | T | Verified | `password-reset.test.ts` "ends every other session"; `fresh-signin.test.ts` "password change ends other sessions"; e2e `account.spec.ts` |
+| FR-AUT-13 30 min idle, 12 h maximum (proposed) | Must | T | Verified | `auth.test.ts` "sessions (FR-AUT-13)" |
+| FR-AUT-14 view and end sessions | Must | T | Verified | `sessions-alerts.test.ts` "active sessions"; e2e `account.spec.ts` "lists sessions and signs out the other devices" |
+| FR-AUT-15 sign in again before password or factor changes | Must | T | Verified | `fresh-signin.test.ts` (all four routes); e2e `account.spec.ts` "asks for a new sign-in" (dialog, return to the same page). Export and restore routes do not exist yet: the gate (`requireFreshSignIn`) is ready for them |
+| FR-AUT-16 e-mail on new device, password or factor change, lock | Must | T | Verified | `sessions-alerts.test.ts` "security alert e-mails"; e2e `account.spec.ts` new-device alert. Delivery needs a real mail provider (OI-07) |
+| FR-AUT-17 no public registration | Must | I | Verified | `auth.test.ts` "has no public registration" |
+| FR-ACC-01 one Owner role with every permission | Must | I | Verified | `apps/api/src/config/policy.ts` (`ROLE_PERMISSIONS`) |
+| FR-ACC-02 session and permission checked in the API | Must | T | Verified | `auth.test.ts` "access control"; `fresh-signin.test.ts` (every method on `/admin/audit` is 401) |
+| FR-ACC-03 refused unless permitted | Must | T | Verified | `auth.test.ts` "denies a role that lacks the permission"; `policy.test.ts` |
+| FR-ACC-04 unauthenticated requests do not reveal records | Must | T | Verified | `auth.test.ts` "refuses every admin route without a session, with one identical answer" |
+| FR-ACC-05 another website cannot act in the Owner's name | Must | T | Verified | `fresh-signin.test.ts` "only the website may change things" (origin check on every state-changing `/admin` request) |
+| FR-ACC-06 further roles can be added | Should | A | Verified | Permissions are checked by name against a role map (`ROLE_PERMISSIONS`); a new role is a new map entry |
+| FR-AUD-01 sign-ins, changes and failures recorded | Must | T | Verified for authentication events | `auth.test.ts` "audit (AUD)"; `sessions-alerts.test.ts`. Publication, deletion, export, backup and restore events come with those features |
+| FR-AUD-02 entries cannot be edited or removed in the Dashboard | Must | T | Verified | `auth.test.ts` "offers no way to change or remove entries" |
+| FR-AUD-03 no passwords, codes or session ids in logs | Must | I | Verified | `auth.test.ts` "records sign-in events without secrets"; alert audit entries hold only the kind of alert |
+| FR-AUD-04 retained 12 months (proposed) | Must | T | **Open** | Only the setting exists (`AUTH_POLICY.auditRetentionDays`). The deletion job is part of the retention tasks (Phase 7) |
+| FR-AUD-05 view and filter the log | Should | D | Verified | `auth.test.ts` "filters by action, outcome and time"; e2e `account.spec.ts` "shows the audit log read-only, with filters" |
+
+## Accessibility of the auth and Dashboard pages (NFR-INT-01)
+
+`apps/web/e2e/accessibility.spec.ts` runs axe (WCAG 2.0, 2.1 and 2.2 level A and AA rules) on sign-in, code step, forgot password, reset password (form and dead link), authenticator set-up (both steps), Overview, Account Settings, Audit log, the account menu and the sign-in-again dialog. Each runs at 320 px and 1280 px, in dark and light, and checks for no sideways scrolling at 320 px. **This is automated checking only.** It does not replace the full accessibility assessment (keyboard-only and screen reader pass) required before launch (SRS acceptance criterion 5).
+
+## Not covered yet
+
+Every other module (content, media, enquiries, privacy, analytics, backup) starts at **Open**; rows are added as each phase begins.
