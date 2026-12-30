@@ -3,3 +3,4 @@ export * from "./time.js";
 export * from "./errors.js";
 export * from "./auth.js";
 export * from "./content.js";
+export * from "./settings.js";

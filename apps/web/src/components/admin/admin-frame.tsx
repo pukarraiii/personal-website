@@ -90,6 +90,9 @@ export function AdminFrame({
         {open ? (
           <div ref={menu} id="account-menu" className="tp-menu">
             <div className="tp-menu__name">{name}</div>
+            <Link href="/admin/settings" className="tp-menu__item" onClick={() => setOpen(false)}>
+              {m.generalSettings}
+            </Link>
             <Link href="/admin/account" className="tp-menu__item" onClick={() => setOpen(false)}>
               {m.settings}
             </Link>

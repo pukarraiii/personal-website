@@ -9,21 +9,10 @@ import {
 } from "@app/shared";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
-import { AppError, notFoundError } from "../../lib/errors.js";
+import { notFoundError } from "../../lib/errors.js";
+import { parse } from "../../lib/validate.js";
 import { getAuthContext, requirePermission } from "../../middleware/session.js";
 import type { Actor, ContentService } from "./service.js";
-
-/** Strict validation of every body, query and parameter (apps/api/CLAUDE.md rule 5). */
-function parse<S extends z.ZodType>(schema: S, data: unknown): z.infer<S> {
-  const result = schema.safeParse(data);
-  if (result.success) return result.data;
-  const fieldErrors: Record<string, string[]> = {};
-  for (const issue of result.error.issues) {
-    const key = issue.path.join(".") || "_";
-    (fieldErrors[key] ??= []).push(issue.message);
-  }
-  throw new AppError(400, "invalid_request", "Check the details and try again.", { fieldErrors });
-}
 
 const idParams = z.object({ id: z.string().min(1).max(64) }).strict();
 const versionParams = z

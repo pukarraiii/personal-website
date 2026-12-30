@@ -9,14 +9,19 @@ export type AdminResult<T> =
 // The session is an HttpOnly cookie, sent because of `credentials: "include"`; the browser adds the
 // Origin header the API checks (FR-ACC-05). A status of 0 means no answer was received.
 export async function adminRequest<T = unknown>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
+  body?: unknown,
 ): Promise<AdminResult<T>> {
   try {
     const res = await fetch(`${API_BASE_URL}${API_PREFIX}/admin${path}`, {
       method,
       credentials: "include",
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       cache: "no-store",
     });
     if (!res.ok) {

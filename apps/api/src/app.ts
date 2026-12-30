@@ -20,6 +20,11 @@ import {
   type ContentService,
 } from "./modules/content/index.js";
 import { healthRouter } from "./modules/health/routes.js";
+import {
+  settingsAdminRouter,
+  settingsPublicRouter,
+  type SettingsService,
+} from "./modules/settings/index.js";
 
 export interface AppDeps {
   env: Env;
@@ -27,10 +32,11 @@ export interface AppDeps {
   audit: AuditService;
   prisma: PrismaClient;
   content: ContentService;
+  settings: SettingsService;
 }
 
 // Builds the app without listening, so tests can call it in-process.
-export function createApp({ env, auth, audit, prisma, content }: AppDeps) {
+export function createApp({ env, auth, audit, prisma, content, settings }: AppDeps) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", env.NODE_ENV === "production" ? 1 : false);
@@ -65,6 +71,7 @@ export function createApp({ env, auth, audit, prisma, content }: AppDeps) {
   app.use("/api/v1/health", healthRouter);
   // Visitors: published content only, no session (BR-01).
   app.use("/api/v1/public", contentPublicRouter(content));
+  app.use("/api/v1/public", settingsPublicRouter(settings));
 
   // Everything under /admin needs a live session with a second factor, then a permission.
   const admin = express.Router();
@@ -74,6 +81,7 @@ export function createApp({ env, auth, audit, prisma, content }: AppDeps) {
   admin.use("/account/sessions", sessionsRouter(prisma, audit));
   admin.use("/audit", requirePermission("audit:read"), auditRouter(audit));
   admin.use("/content", contentAdminRouter(content));
+  admin.use("/settings", settingsAdminRouter(settings));
   app.use("/api/v1/admin", admin);
 
   app.use(notFound);

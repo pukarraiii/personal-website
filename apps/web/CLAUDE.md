@@ -135,6 +135,10 @@ Routes: `/sign-in`, `/sign-in/verify` (authenticator code or recovery code), `/s
 
 Fresh sign-in (FR-AUT-15): when the API answers `REAUTHENTICATION_REQUIRED`, `useReauth()` opens `ReauthDialog` (modal, focus on "Sign in again", Escape cancels, Tab stays inside). "Sign in again" signs out, then goes to `/sign-in?reason=reauth&next=/admin/account`; sign-in and verify keep `next` and return there. `next` is only accepted when `safeNext()` says it is a path under `/admin` (no open redirect). Browser calls to the Dashboard API go through `lib/api/admin-client.ts`; server pages use `adminGet()` in `lib/api/account.ts`. Times go through `lib/format-date.ts` (Asia/Kathmandu).
 
+## General Settings (built)
+
+`/admin/settings` (`components/admin/settings/`): four forms, each saving its own key through `adminRequest("PUT", "/settings/:key", value)` with `useSaveSetting`: website name, colours and typeface (live contrast warning and preview), contact details and links, time zone / working days / maintenance mode. The forms use the shared schemas as their resolver, so the browser and the API apply the same rules; a blank field means "not set". All text is in `messages.settings`. What was typed is kept when a save fails. Reached from the Account menu until the side navigation arrives.
+
 ## Refresh route
 
 `POST /api/revalidate` (`app/api/revalidate/route.ts`, helpers in `lib/revalidate.ts`) is how the API tells the web app that published content changed (NFR-PER-07). It needs `Authorization: Bearer <REVALIDATE_SECRET>` (server-only variable, compared in constant time after hashing; no secret configured means every call is refused), takes `{ tags: [...] }`, and only accepts `content`, `content:{type}`, `content:{type}:{slug}` and `settings`. It calls `revalidateTag(tag, { expire: 0 })` so the next visitor gets fresh content, never the old copy (this Next.js version needs the second argument). It holds no other logic. Public pages added in Phase 5 must read content with these tags (`cacheTag`) and also set a short time-based lifetime as a fallback in case a refresh call is lost.
