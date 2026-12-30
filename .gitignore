@@ -11,3 +11,5 @@ test-results
 .DS_Store
 **/src/generated
 .pnpm-store
+
+.next-e2e

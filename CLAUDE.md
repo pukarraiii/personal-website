@@ -115,7 +115,7 @@ pnpm dev                       # web (3000) + api (4000); needs db:up first
 pnpm typecheck                 # all packages
 pnpm lint
 pnpm test                      # Vitest, all packages
-pnpm test:e2e                  # Playwright
+pnpm test:e2e                  # Playwright + axe; needs db:up; starts its own API (4100) and web (3100) on the _e2e database
 pnpm build
 pnpm db:migrate                # api: prisma migrate dev
 pnpm db:seed                   # api: creates the Owner from env (then remove the password from .env)
@@ -153,6 +153,6 @@ Docker replaces the Neon dev branch locally. **Production is unchanged**: Vercel
 4. Public pages and SEO (HOM … DSC), then enquiries and notifications (CON, ENQ, NTF).
 5. Settings, analytics, privacy tasks, backup/export, hardening, launch checklist.
 
-**Status:** step 1 (scaffold) is done. Step 2 (authentication and access) is in progress: the API slice is built (Prisma + Docker database, Better Auth with password + authenticator code, owner seed, session and permission guards, audit log, tests). The web sign-in, authenticator-code, recovery-code and authenticator set-up screens are built (`apps/web`, routes `/sign-in`, `/sign-in/verify`, `/setup-authenticator`, `/admin`). Password reset (API, e-mail via a mailer interface, and web screens) is built on `feat/password-reset`. Still to do in step 2: passkeys (deferred, OI-10), the other security alert e-mails, session list, recovery-code sign-in tests, a real mail provider and sender (OI-07). See [apps/api/CLAUDE.md](apps/api/CLAUDE.md) "Auth slice status".
+**Status:** step 1 (scaffold) is done. Step 2 (authentication and access) is in progress: the API slice is built (Prisma + Docker database, Better Auth with password + authenticator code, owner seed, session and permission guards, audit log, tests). The web sign-in, authenticator-code, recovery-code and authenticator set-up screens are built (`apps/web`, routes `/sign-in`, `/sign-in/verify`, `/setup-authenticator`, `/admin`). Password reset, fresh sign-in for sensitive changes, session list, security alert e-mails, Account Settings, the audit log screen and Playwright end-to-end plus axe tests are built (Phase 1 of the delivery plan). What is left in step 2: passkeys (deferred, needs the Owner's written agreement, OI-10), the 12-month audit retention job (with the retention tasks), and a real mail provider and sender (OI-07). Requirement-by-requirement proof is in [docs/coverage.md](docs/coverage.md). See [apps/api/CLAUDE.md](apps/api/CLAUDE.md) "Auth slice status".
 
 **Install note:** pnpm uses a project-local store (`storeDir: .pnpm-store` in `pnpm-workspace.yaml`, git-ignored) because the global pnpm store on this machine held blank files after an interrupted install. Do not delete the user's global store.
