@@ -1,4 +1,4 @@
-import type { PrismaClient } from "../../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../../generated/prisma/client.js";
 
 export interface AuditInput {
   actorId?: string | null;
@@ -24,21 +24,31 @@ export interface AuditFilter {
 export class AuditService {
   constructor(private readonly prisma: PrismaClient) {}
 
+  private data(input: AuditInput) {
+    return {
+      actorId: input.actorId ?? null,
+      action: input.action,
+      objectType: input.objectType ?? null,
+      objectId: input.objectId ?? null,
+      outcome: input.outcome,
+      ipAddress: input.ipAddress ?? null,
+      userAgent: input.userAgent?.slice(0, 300) ?? null,
+      detail: input.detail ?? undefined,
+    };
+  }
+
+  /**
+   * Writes the entry inside the caller's transaction, so a change and its audit entry succeed or
+   * fail together (apps/api/CLAUDE.md rule 11, FR-CNT-14). Unlike `record`, a failure is thrown.
+   */
+  async recordIn(tx: Prisma.TransactionClient, input: AuditInput): Promise<void> {
+    await tx.auditEntry.create({ data: this.data(input) });
+  }
+
   /** Never put passwords, codes, tokens or message text in `detail`. */
   async record(input: AuditInput): Promise<void> {
     try {
-      await this.prisma.auditEntry.create({
-        data: {
-          actorId: input.actorId ?? null,
-          action: input.action,
-          objectType: input.objectType ?? null,
-          objectId: input.objectId ?? null,
-          outcome: input.outcome,
-          ipAddress: input.ipAddress ?? null,
-          userAgent: input.userAgent?.slice(0, 300) ?? null,
-          detail: input.detail ?? undefined,
-        },
-      });
+      await this.prisma.auditEntry.create({ data: this.data(input) });
     } catch (err) {
       // An audit failure must not take down sign-in, but it must be visible.
       console.error("audit write failed", err);

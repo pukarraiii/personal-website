@@ -106,20 +106,116 @@ model LoginThrottle {
 
 // AUD: record of an action. Retention 12 months (docs/data-model.md).
 model AuditEntry {
-  id        String   @id @default(uuid())
-  actorId   String? // null for anonymous or failed sign-in
-  action    String // e.g. auth.sign_in, auth.sign_in_failed
+  id         String   @id @default(uuid())
+  actorId    String? // null for anonymous or failed sign-in
+  action     String // e.g. auth.sign_in, auth.sign_in_failed
   objectType String?
-  objectId  String?
-  outcome   String // success | failure
-  ipAddress String?
-  userAgent String?
-  detail    Json?
-  createdAt DateTime @default(now()) @db.Timestamptz
-  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz
+  objectId   String?
+  outcome    String // success | failure
+  ipAddress  String?
+  userAgent  String?
+  detail     Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz
 
   @@index([createdAt])
   @@index([actorId])
   @@index([action])
   @@map("audit_entry")
+}
+
+// ---------- Content lifecycle (FR-CNT-*, BR-01, BR-05, BR-06, DR-01..03, DR-07) ----------
+
+// Mirrors CONTENT_STATES and CONTENT_TYPES in packages/shared (a test fails if they drift).
+enum ContentState {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  UNPUBLISHED
+  TRASH
+}
+
+enum ContentType {
+  SERVICE
+  PROJECT
+  TESTIMONIAL
+  PROFILE_ENTRY
+  PAGE
+  HOME_SECTION
+}
+
+// One page, service, project, testimonial, profile entry or Home section. `title`, `slug` and
+// `draft` are the working copy; visitors only ever see the snapshot `publishedVersion` (FR-CNT-02).
+model ContentItem {
+  id                 String       @id @default(uuid())
+  type               ContentType
+  title              String
+  slug               String
+  state              ContentState @default(DRAFT)
+  draft              Json
+  /// Goes up on every change; a writer that read an older value is refused (FR-CNT-13).
+  revision           Int          @default(1)
+  publishedVersionId String?      @unique
+  /// The address the live copy is served at, kept so a slug change can redirect (BR-06).
+  publishedSlug      String?
+  scheduledFor       DateTime?    @db.Timestamptz
+  publishedAt        DateTime?    @db.Timestamptz
+  trashedAt          DateTime?    @db.Timestamptz
+  sortOrder          Int          @default(0)
+  createdAt          DateTime     @default(now()) @db.Timestamptz
+  updatedAt          DateTime     @updatedAt @db.Timestamptz
+
+  versions         ContentVersion[] @relation("ItemVersions")
+  publishedVersion ContentVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
+
+  @@unique([type, slug]) // DR-01: unique within its type, trashed items included
+  @@index([state, scheduledFor])
+  @@index([type, state, sortOrder])
+  @@index([state, trashedAt])
+  @@map("content_item")
+}
+
+// A snapshot of an item, with who and when (FR-CNT-06). The last 20 are kept, plus the live one.
+model ContentVersion {
+  id        String   @id @default(uuid())
+  itemId    String
+  number    Int
+  title     String
+  slug      String
+  content   Json
+  authorId  String?
+  /// publish | save | restore
+  reason    String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  item        ContentItem  @relation("ItemVersions", fields: [itemId], references: [id], onDelete: Cascade)
+  liveForItem ContentItem? @relation("PublishedVersion")
+
+  @@unique([itemId, number])
+  @@index([itemId, createdAt])
+  @@map("content_version")
+}
+
+// A former address that now points at the current one (BR-06, FR-SEO-04). No chains, no loops.
+model Redirect {
+  id        String   @id @default(uuid())
+  fromPath  String   @unique
+  toPath    String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([toPath])
+  @@map("redirect")
+}
+
+// One configuration value per key (FR-SET-*); each key has its own schema in packages/shared.
+model SiteSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  @@map("site_setting")
 }

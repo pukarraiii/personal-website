@@ -4,12 +4,17 @@ import { createPrisma } from "./lib/prisma.js";
 import { createApp } from "./app.js";
 import { AuditService } from "./modules/audit/service.js";
 import { LoginThrottle } from "./modules/auth/throttle.js";
+import { systemClock, type Clock } from "./lib/clock.js";
+import { ContentRepository, ContentService } from "./modules/content/index.js";
 import { DEV_MAIL_FROM } from "./config/env.js";
 import { UnconfiguredMailer, type Mailer } from "./integrations/mailer/mailer.js";
 import { SmtpMailer } from "./integrations/mailer/smtp.js";
 
 /** Wires the real dependencies. Tests build their own from a test database. */
-export function compose(env: Env, overrides: { mailer?: Mailer } = {}) {
+export function compose(
+  env: Env,
+  overrides: { mailer?: Mailer; clock?: Clock; afterCommit?: (tags: string[]) => void } = {},
+) {
   const prisma = createPrisma(env.DATABASE_URL);
   const audit = new AuditService(prisma);
   const throttle = new LoginThrottle(prisma);
@@ -19,6 +24,13 @@ export function compose(env: Env, overrides: { mailer?: Mailer } = {}) {
       ? new SmtpMailer(env.SMTP_HOST, env.SMTP_PORT, env.MAIL_FROM ?? DEV_MAIL_FROM)
       : new UnconfiguredMailer());
   const auth = createAuth({ env, prisma, audit, throttle, mailer });
-  const app = createApp({ env, auth, audit, prisma });
-  return { app, prisma, auth, audit, throttle, mailer };
+  const clock = overrides.clock ?? systemClock;
+  const content = new ContentService({
+    repo: new ContentRepository(prisma),
+    audit,
+    clock,
+    ...(overrides.afterCommit ? { afterCommit: overrides.afterCommit } : {}),
+  });
+  const app = createApp({ env, auth, audit, prisma, content });
+  return { app, prisma, auth, audit, throttle, mailer, content, clock };
 }

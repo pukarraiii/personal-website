@@ -149,3 +149,14 @@ Security alerts (FR-AUT-16) go through `notify()` in `lib/auth.ts`: account lock
 Not built yet: `requireFreshSignIn` on export and restore routes (those routes do not exist yet), recovery-code sign-in test, passkeys.
 
 First run on a new machine: `pnpm install`, `pnpm db:up`, copy `apps/api/.env.example` to `apps/api/.env` and set real random secrets, `pnpm db:migrate`, set `OWNER_PASSWORD`, `pnpm db:seed`, remove `OWNER_PASSWORD`, `pnpm dev`. Tests create their own `professional_app_test` database in the same container.
+
+## Content module (Phase 2)
+
+`modules/content/` holds the one lifecycle every content type uses: Draft, Scheduled, Published, Unpublished, Trash (`service.ts` rules, `repository.ts` Prisma only, `routes.ts`, `rules.ts` publish checks). Admin routes under `/api/v1/admin/content` need a session, `content:manage` and the trusted origin; visitors read `/api/v1/public/content/:type[/:slug]` and `/api/v1/public/redirects?path=` (published snapshot only, no draft or internal fields).
+
+- The working copy is `ContentItem.draft`; the live copy is the `ContentVersion` that `publishedVersionId` points at, so editing a published item never changes what visitors see (FR-CNT-02). `publishedSlug` is the address the live copy is served at.
+- Every write sends the `revision` it read; a mismatch returns `409 conflict` with `details.currentRevision` (FR-CNT-13). Autosave (`source: "autosave"`) moves only the draft; an explicit save, a publish and a version restore each keep a version (last 20 kept, never the live one).
+- Restoring from Trash returns the item to Draft. Changing the slug of a published item and publishing creates a redirect from the old public path; redirects never form chains or loops. `shared/content.ts` `publicPath()` is the proposed address scheme (the SRS does not name the URLs).
+- Each change and its audit entry share one transaction (`AuditService.recordIn`). After commit, `afterCommit(tags)` is called with the cache tags to refresh; the real refresh call arrives with PR B.
+- Time comes from `lib/clock.ts` (`Clock`); tests use `FakeClock` in `test/helpers.ts`. Errors thrown as `AppError` (`lib/errors.ts`) become the one error shape.
+- Each content type's own fields and publish checks are added to `rules.ts` with its editor (Phase 4).
