@@ -27,6 +27,8 @@ export default async function SignInPage({
           <Notice problem={messages.problems.signedOut} />
         ) : reason === "password-changed" ? (
           <Notice tone="success" problem={messages.problems.passwordChanged} />
+        ) : reason === "expired" ? (
+          <Notice problem={messages.session.expiredNotice} />
         ) : reason === "reauth" ? (
           <Notice problem={messages.reauth.notice} />
         ) : undefined

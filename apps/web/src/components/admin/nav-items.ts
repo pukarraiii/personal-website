@@ -1,0 +1,27 @@
+import { messages } from "../../lib/i18n/messages";
+
+const m = messages.nav;
+
+export interface NavLinkItem {
+  href: string;
+  label: string;
+}
+export interface NavGroup {
+  /** Shown above the links; the Overview stands alone, without one. */
+  heading: string | null;
+  items: NavLinkItem[];
+}
+
+// Only pages that exist are listed (no placeholders for later modules). Each phase adds its own
+// entries: Content, Media library and Enquiries arrive with Phases 3, 4 and 6.
+export const NAV_GROUPS: NavGroup[] = [
+  { heading: null, items: [{ href: "/admin", label: m.overview }] },
+  {
+    heading: m.settingsGroup,
+    items: [
+      { href: "/admin/settings", label: m.generalSettings },
+      { href: "/admin/account", label: m.accountSettings },
+    ],
+  },
+  { heading: m.recordsGroup, items: [{ href: "/admin/audit", label: m.auditLog }] },
+];

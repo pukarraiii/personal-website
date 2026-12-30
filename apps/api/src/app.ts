@@ -20,6 +20,7 @@ import {
   type ContentService,
 } from "./modules/content/index.js";
 import { healthRouter } from "./modules/health/routes.js";
+import { overviewRouter, type OverviewService } from "./modules/insight/index.js";
 import {
   settingsAdminRouter,
   settingsPublicRouter,
@@ -33,10 +34,11 @@ export interface AppDeps {
   prisma: PrismaClient;
   content: ContentService;
   settings: SettingsService;
+  overview: OverviewService;
 }
 
 // Builds the app without listening, so tests can call it in-process.
-export function createApp({ env, auth, audit, prisma, content, settings }: AppDeps) {
+export function createApp({ env, auth, audit, prisma, content, settings, overview }: AppDeps) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", env.NODE_ENV === "production" ? 1 : false);
@@ -82,6 +84,7 @@ export function createApp({ env, auth, audit, prisma, content, settings }: AppDe
   admin.use("/audit", requirePermission("audit:read"), auditRouter(audit));
   admin.use("/content", contentAdminRouter(content));
   admin.use("/settings", settingsAdminRouter(settings));
+  admin.use("/overview", overviewRouter(overview));
   app.use("/api/v1/admin", admin);
 
   app.use(notFound);

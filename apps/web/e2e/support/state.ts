@@ -64,6 +64,11 @@ export async function makeSessionsStale(): Promise<void> {
   );
 }
 
+/** Ends every session on the server side, as if it had gone unused for too long. */
+export async function expireSessions(): Promise<void> {
+  await withDb((db) => db.query(`update "session" set "expiresAt" = now() - interval '1 minute'`));
+}
+
 export async function clearMail(): Promise<void> {
   await fetch(`${MAIL_API}/messages`, { method: "DELETE" });
 }

@@ -16,6 +16,7 @@ import {
   type Revalidator,
 } from "./integrations/revalidator/revalidator.js";
 import { ContentRepository, ContentService } from "./modules/content/index.js";
+import { OverviewService, securityAlertSource } from "./modules/insight/index.js";
 import { SettingsRepository, SettingsService } from "./modules/settings/index.js";
 import { DEV_MAIL_FROM } from "./config/env.js";
 import { UnconfiguredMailer, type Mailer } from "./integrations/mailer/mailer.js";
@@ -63,8 +64,9 @@ export function compose(
     audit,
     afterCommit: overrides.afterCommit ?? refresh.dispatch,
   });
+  const overview = new OverviewService({ content, sources: [securityAlertSource(audit, clock)] });
   const scheduler = new Scheduler(content);
-  const app = createApp({ env, auth, audit, prisma, content, settings });
+  const app = createApp({ env, auth, audit, prisma, content, settings, overview });
   return {
     app,
     prisma,
@@ -74,6 +76,7 @@ export function compose(
     mailer,
     content,
     settings,
+    overview,
     clock,
     refresh,
     scheduler,

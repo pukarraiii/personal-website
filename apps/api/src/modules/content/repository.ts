@@ -163,6 +163,22 @@ export class ContentRepository {
     });
   }
 
+  // ----- overview -----
+
+  async countByState(db: Db): Promise<Partial<Record<ContentState, number>>> {
+    const rows = await db.contentItem.groupBy({ by: ["state"], _count: { _all: true } });
+    return Object.fromEntries(rows.map((row) => [row.state, row._count._all]));
+  }
+
+  upcomingScheduled(db: Db, limit: number) {
+    return db.contentItem.findMany({
+      where: { state: "SCHEDULED", scheduledFor: { not: null } },
+      orderBy: { scheduledFor: "asc" },
+      select: { id: true, type: true, title: true, scheduledFor: true },
+      take: limit,
+    });
+  }
+
   // ----- jobs -----
 
   /** Scheduled items whose time has come, oldest first. */

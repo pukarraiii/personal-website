@@ -23,7 +23,7 @@ export default async function SettingsPage() {
   if (account.status === "second_factor_required") redirect("/setup-authenticator");
   if (account.status === "unavailable") {
     return (
-      <AdminFrame name="" title={m.title}>
+      <AdminFrame account={null} title={m.title}>
         <div className="tp-stack">
           <Notice tone="error" problem={messages.problems.network} />
           <RetryButton />
@@ -36,7 +36,7 @@ export default async function SettingsPage() {
   if (result.status === "signed_out") redirect("/sign-in");
 
   return (
-    <AdminFrame name={account.user.name} title={m.title}>
+    <AdminFrame account={account} title={m.title}>
       {result.status === "ok" ? (
         <>
           <p className="tp-muted" style={{ marginTop: -16, marginBottom: 8 }}>

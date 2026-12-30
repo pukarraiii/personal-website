@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { authClient } from "../../lib/api/auth-client";
 import { messages } from "../../lib/i18n/messages";
 import { Notice } from "../forms/notice";
+import { Modal } from "./modal";
 
 const m = messages.reauth;
 
@@ -17,17 +18,6 @@ export function ReauthDialog({ returnTo, onCancel }: { returnTo: string; onCance
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const opener = useRef<Element | null>(null);
-
-  useEffect(() => {
-    opener.current = document.activeElement;
-    confirmRef.current?.focus();
-    return () => {
-      if (opener.current instanceof HTMLElement) opener.current.focus();
-    };
-  }, []);
 
   const confirm = async () => {
     setPending(true);
@@ -43,59 +33,37 @@ export function ReauthDialog({ returnTo, onCancel }: { returnTo: string; onCance
     }
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onCancel();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const first = confirmRef.current;
-    const last = cancelRef.current;
-    if (!first || !last) return;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
   return (
-    <div className="tp-overlay" onKeyDown={onKeyDown}>
-      <div className="tp-dialog" role="dialog" aria-modal="true" aria-labelledby="reauth-title">
-        <div>
-          <h2 id="reauth-title" className="tp-subtitle">
-            {m.title}
-          </h2>
-          <p className="tp-muted" style={{ marginTop: 8 }}>
-            {m.detail}
-          </p>
-        </div>
-        {failed ? <Notice tone="error" problem={m.failed} /> : null}
-        <div className="tp-actions">
-          <button
-            ref={confirmRef}
-            type="button"
-            className="tp-btn"
-            onClick={confirm}
-            disabled={pending}
-            aria-busy={pending || undefined}
-          >
-            {pending ? m.confirming : m.confirm}
-          </button>
-          <button
-            ref={cancelRef}
-            type="button"
-            className="tp-btn tp-btn--secondary"
-            onClick={onCancel}
-            disabled={pending}
-          >
-            {m.cancel}
-          </button>
-        </div>
+    <Modal titleId="reauth-title" onEscape={onCancel}>
+      <div>
+        <h2 id="reauth-title" className="tp-subtitle">
+          {m.title}
+        </h2>
+        <p className="tp-muted" style={{ marginTop: 8 }}>
+          {m.detail}
+        </p>
       </div>
-    </div>
+      {failed ? <Notice tone="error" problem={m.failed} /> : null}
+      <div className="tp-actions">
+        <button
+          type="button"
+          className="tp-btn"
+          data-autofocus
+          onClick={confirm}
+          disabled={pending}
+          aria-busy={pending || undefined}
+        >
+          {pending ? m.confirming : m.confirm}
+        </button>
+        <button
+          type="button"
+          className="tp-btn tp-btn--secondary"
+          onClick={onCancel}
+          disabled={pending}
+        >
+          {m.cancel}
+        </button>
+      </div>
+    </Modal>
   );
 }

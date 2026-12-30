@@ -25,7 +25,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   if (account.status === "second_factor_required") redirect("/setup-authenticator");
   if (account.status === "unavailable") {
     return (
-      <AdminFrame name="" title={m.title} wide>
+      <AdminFrame account={null} title={m.title} wide>
         <div className="tp-stack">
           <Notice tone="error" problem={messages.problems.network} />
           <RetryButton />
@@ -67,7 +67,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const actionLabel = (code: string) => m.actions[code] ?? code;
 
   return (
-    <AdminFrame name={account.user.name} title={m.title} wide>
+    <AdminFrame account={account} title={m.title} wide>
       <p className="tp-muted" style={{ marginTop: -16, marginBottom: 24 }}>
         {m.lead}
       </p>
