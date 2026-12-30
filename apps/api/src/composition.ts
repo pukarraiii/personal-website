@@ -5,6 +5,16 @@ import { createApp } from "./app.js";
 import { AuditService } from "./modules/audit/service.js";
 import { LoginThrottle } from "./modules/auth/throttle.js";
 import { systemClock, type Clock } from "./lib/clock.js";
+import { Scheduler } from "./jobs/scheduler.js";
+import {
+  RefreshDispatcher,
+  DEFAULT_RETRY_DELAYS_MS,
+} from "./integrations/revalidator/dispatcher.js";
+import {
+  HttpRevalidator,
+  UnconfiguredRevalidator,
+  type Revalidator,
+} from "./integrations/revalidator/revalidator.js";
 import { ContentRepository, ContentService } from "./modules/content/index.js";
 import { DEV_MAIL_FROM } from "./config/env.js";
 import { UnconfiguredMailer, type Mailer } from "./integrations/mailer/mailer.js";
@@ -13,7 +23,14 @@ import { SmtpMailer } from "./integrations/mailer/smtp.js";
 /** Wires the real dependencies. Tests build their own from a test database. */
 export function compose(
   env: Env,
-  overrides: { mailer?: Mailer; clock?: Clock; afterCommit?: (tags: string[]) => void } = {},
+  overrides: {
+    mailer?: Mailer;
+    clock?: Clock;
+    revalidator?: Revalidator;
+    /** Waits between refresh retries; tests pass short ones. */
+    refreshDelaysMs?: number[];
+    afterCommit?: (tags: string[]) => void;
+  } = {},
 ) {
   const prisma = createPrisma(env.DATABASE_URL);
   const audit = new AuditService(prisma);
@@ -25,12 +42,22 @@ export function compose(
       : new UnconfiguredMailer());
   const auth = createAuth({ env, prisma, audit, throttle, mailer });
   const clock = overrides.clock ?? systemClock;
+  const revalidator =
+    overrides.revalidator ??
+    (env.REVALIDATE_URL
+      ? new HttpRevalidator(env.REVALIDATE_URL, env.REVALIDATE_SECRET)
+      : new UnconfiguredRevalidator());
+  const refresh = new RefreshDispatcher(
+    revalidator,
+    overrides.refreshDelaysMs ?? DEFAULT_RETRY_DELAYS_MS,
+  );
   const content = new ContentService({
     repo: new ContentRepository(prisma),
     audit,
     clock,
-    ...(overrides.afterCommit ? { afterCommit: overrides.afterCommit } : {}),
+    afterCommit: overrides.afterCommit ?? refresh.dispatch,
   });
+  const scheduler = new Scheduler(content);
   const app = createApp({ env, auth, audit, prisma, content });
-  return { app, prisma, auth, audit, throttle, mailer, content, clock };
+  return { app, prisma, auth, audit, throttle, mailer, content, clock, refresh, scheduler };
 }

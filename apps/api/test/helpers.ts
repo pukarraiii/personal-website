@@ -3,6 +3,7 @@ import supertest from "supertest";
 import { compose } from "../src/composition.js";
 import { loadEnv } from "../src/config/env.js";
 import { MemoryMailer, type Mailer } from "../src/integrations/mailer/mailer.js";
+import type { Revalidator } from "../src/integrations/revalidator/revalidator.js";
 import type { Clock } from "../src/lib/clock.js";
 import { checkPassword } from "../src/modules/auth/password-policy.js";
 
@@ -17,7 +18,12 @@ export const OWNER_PASSWORD = "correct horse battery staple";
 export function buildApp(
   extraEnv: Record<string, string> = {},
   mailer: Mailer = new MemoryMailer(),
-  extras: { clock?: Clock; afterCommit?: (tags: string[]) => void } = {},
+  extras: {
+    clock?: Clock;
+    afterCommit?: (tags: string[]) => void;
+    revalidator?: Revalidator;
+    refreshDelaysMs?: number[];
+  } = {},
 ) {
   const env = loadEnv({
     NODE_ENV: "test",
@@ -36,6 +42,7 @@ export type TestApp = ReturnType<typeof buildApp>;
 
 export async function resetDatabase(t: TestApp) {
   await t.auth.settle(); // background alert e-mails write audit entries too
+  await t.refresh.settle(); // and so do refresh calls that are still retrying
   await t.prisma.$executeRawUnsafe(
     `truncate "content_item", "content_version", "redirect", "site_setting" cascade`,
   );

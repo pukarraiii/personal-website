@@ -163,6 +163,45 @@ export class ContentRepository {
     });
   }
 
+  // ----- jobs -----
+
+  /** Scheduled items whose time has come, oldest first. */
+  async dueIds(db: Db, now: Date, limit: number): Promise<string[]> {
+    const rows = await db.contentItem.findMany({
+      where: { state: "SCHEDULED", scheduledFor: { lte: now } },
+      orderBy: { scheduledFor: "asc" },
+      select: { id: true },
+      take: limit,
+    });
+    return rows.map((row) => row.id);
+  }
+
+  /**
+   * Takes the row for this transaction if it is still due and no other run holds it. A second
+   * scheduler run (or a second server) skips it instead of publishing twice.
+   */
+  async lockDue(db: Db, id: string, now: Date): Promise<boolean> {
+    const rows = await db.$queryRaw<{ id: string }[]>`
+      SELECT id FROM content_item
+      WHERE id = ${id} AND state = 'SCHEDULED' AND "scheduledFor" <= ${now}
+      FOR UPDATE SKIP LOCKED`;
+    return rows.length === 1;
+  }
+
+  /** Items that have been in Trash since `cutoff` or earlier. */
+  async trashedBefore(db: Db, cutoff: Date, limit: number) {
+    return db.contentItem.findMany({
+      where: { state: "TRASH", trashedAt: { lte: cutoff } },
+      orderBy: { trashedAt: "asc" },
+      select: { id: true, type: true, slug: true },
+      take: limit,
+    });
+  }
+
+  deleteItem(db: Db, id: string) {
+    return db.contentItem.deleteMany({ where: { id, state: "TRASH" } });
+  }
+
   // ----- public reads (BR-01: published only) -----
 
   listPublished(db: Db, type: ContentType, limit: number) {

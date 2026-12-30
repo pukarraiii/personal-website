@@ -21,6 +21,8 @@ const schema = z.object({
   SMTP_PORT: z.coerce.number().int().optional(),
   /** OI-07: the sender address is not decided yet. Required in production, placeholder in dev. */
   MAIL_FROM: z.string().min(3).optional(),
+  /** Where the web app's refresh route is (NFR-PER-07). Required in production; REVALIDATE_SECRET signs the call. */
+  REVALIDATE_URL: z.string().url().optional(),
   /** FR-AUT-11 (proposed): reset requests per IP per window; see AUTH_POLICY. */
   RESET_REQUEST_LIMIT: z.coerce.number().int().min(1).optional(),
 });
@@ -37,6 +39,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       .map((i) => `  ${i.path.join(".")}: ${i.message}`)
       .join("\n");
     throw new Error(`Invalid environment settings:\n${problems}`);
+  }
+  if (result.data.NODE_ENV === "production" && !result.data.REVALIDATE_URL) {
+    throw new Error("Invalid environment settings:\n  REVALIDATE_URL is required in production");
   }
   if (result.data.NODE_ENV === "production" && (!result.data.MAIL_FROM || !result.data.SMTP_HOST)) {
     throw new Error(
