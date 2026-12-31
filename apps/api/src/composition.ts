@@ -21,7 +21,12 @@ import { MemoryBlobStore, type BlobStore } from "./integrations/blob/blob-store.
 import { LocalBlobStore } from "./integrations/blob/local.js";
 import { VercelBlobStore } from "./integrations/blob/vercel.js";
 import { OverviewService, securityAlertSource } from "./modules/insight/index.js";
-import { MediaRepository, MediaService } from "./modules/media/index.js";
+import {
+  MediaRepository,
+  MediaService,
+  storageAlertSource,
+  type MediaUsageSource,
+} from "./modules/media/index.js";
 import { SettingsRepository, SettingsService } from "./modules/settings/index.js";
 import { DEV_MAIL_FROM } from "./config/env.js";
 import { UnconfiguredMailer, type Mailer } from "./integrations/mailer/mailer.js";
@@ -59,18 +64,6 @@ export function compose(
     revalidator,
     overrides.refreshDelaysMs ?? DEFAULT_RETRY_DELAYS_MS,
   );
-  const content = new ContentService({
-    repo: new ContentRepository(prisma),
-    audit,
-    clock,
-    afterCommit: overrides.afterCommit ?? refresh.dispatch,
-  });
-  const settings = new SettingsService({
-    repo: new SettingsRepository(prisma),
-    audit,
-    afterCommit: overrides.afterCommit ?? refresh.dispatch,
-  });
-  const overview = new OverviewService({ content, sources: [securityAlertSource(audit, clock)] });
   const blob =
     overrides.blob ??
     (env.BLOB_READ_WRITE_TOKEN
@@ -81,11 +74,30 @@ export function compose(
             path.resolve(env.MEDIA_LOCAL_DIR ?? ".uploads"),
             `${env.BETTER_AUTH_URL.replace(/\/$/, "")}/media-files`,
           ));
+  const usage: MediaUsageSource[] = [];
   const media = new MediaService({
     repo: new MediaRepository(prisma),
     audit,
     blob,
-    usage: [{ find: (id) => content.mediaUsage(id) }, { find: (id) => settings.mediaUsage(id) }],
+    usage,
+  });
+  const content = new ContentService({
+    repo: new ContentRepository(prisma),
+    audit,
+    clock,
+    afterCommit: overrides.afterCommit ?? refresh.dispatch,
+    mediaStatus: (ids) => media.readiness(ids),
+  });
+  const settings = new SettingsService({
+    repo: new SettingsRepository(prisma),
+    audit,
+    media: { readiness: (ids) => media.readiness(ids), findPublic: (id) => media.findPublic(id) },
+    afterCommit: overrides.afterCommit ?? refresh.dispatch,
+  });
+  usage.push({ find: (id) => content.mediaUsage(id) }, { find: (id) => settings.mediaUsage(id) });
+  const overview = new OverviewService({
+    content,
+    sources: [securityAlertSource(audit, clock), storageAlertSource(media, clock)],
   });
   const scheduler = new Scheduler(content);
   const app = createApp({

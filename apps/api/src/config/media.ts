@@ -13,6 +13,8 @@ export const MEDIA_POLICY = {
   concurrency: 2,
   /** FR-MED-10: the storage allowance in bytes. A placeholder until the hosting plan is confirmed (OI-04). */
   storageLimitBytes: 1024 * 1024 * 1024,
+  /** FR-DSH-05 (proposed): the Overview warns when storage is this percent full. */
+  storageAlertPercent: 80,
   /** Uploads one person may start per minute from one address. */
   uploadsPerMinute: 30,
   /** SVG limits: more than this is refused rather than parsed. */

@@ -22,6 +22,10 @@ export class MediaRepository {
     return db.mediaAsset.findUnique({ where: { id } });
   }
 
+  findMany(db: Db, ids: string[]) {
+    return db.mediaAsset.findMany({ where: { id: { in: ids } } });
+  }
+
   update(db: Db, id: string, data: Prisma.MediaAssetUncheckedUpdateInput) {
     return db.mediaAsset.update({ where: { id }, data });
   }

@@ -40,6 +40,10 @@ export interface MediaUsage {
   state?: string;
 }
 
+export type MediaReadiness = (
+  ids: string[],
+) => Promise<Map<string, { kind: MediaKind; ready: boolean }>>;
+
 export interface MediaUsageSource {
   find(mediaId: string): Promise<MediaUsage[]>;
 }
@@ -171,6 +175,33 @@ export class MediaService {
       caption: row.caption,
       files: files.map((f) => ({ url: f.url, mimeType: f.mimeType, width: f.width })),
     };
+  }
+
+  /**
+   * What other modules need to know before they accept a reference (FR-MED-07): whether each item
+   * exists, what kind it is, and whether it may be shown publicly (alternative text or decorative).
+   */
+  async readiness(ids: string[]): Promise<Map<string, { kind: MediaKind; ready: boolean }>> {
+    const unique = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const rows = unique.length ? await this.repo.findMany(this.repo.client, unique) : [];
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        {
+          kind: row.kind,
+          ready: row.kind === "DOCUMENT" || row.decorative || !!row.altText?.trim(),
+        },
+      ]),
+    );
+  }
+
+  /** The public details of an item, or null if it is gone. */
+  async findPublic(id: string): Promise<PublicMedia | null> {
+    try {
+      return await this.getPublic(id);
+    } catch {
+      return null;
+    }
   }
 
   async usages(id: string): Promise<MediaUsage[]> {

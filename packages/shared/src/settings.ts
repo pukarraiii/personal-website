@@ -61,8 +61,16 @@ function isTimeZone(value: string): boolean {
 
 // ---------- Schemas ----------
 
+/** A library item chosen for the site (FR-SET-01). The same `{ mediaId }` shape is used everywhere, so "where used" finds it. */
+export const mediaRefSchema = z.object({ mediaId: z.uuid("invalid") }).strict();
+
 export const siteSettingSchema = z
-  .object({ name: z.string().trim().min(1, "required").max(80, "too_long") })
+  .object({
+    name: z.string().trim().min(1, "required").max(80, "too_long"),
+    /** Left out = unchanged; null = none. Keeps a save of the name from clearing them. */
+    brandMark: mediaRefSchema.nullable().optional(),
+    siteIcon: mediaRefSchema.nullable().optional(),
+  })
   .strict();
 
 export const themeSettingSchema = z

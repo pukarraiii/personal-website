@@ -1,6 +1,7 @@
 import {
   CONTENT_VERSIONS_KEPT,
   contentTypeToParam,
+  findMediaRefs,
   TRASH_RETENTION_DAYS,
   isReservedSlug,
   proposeSlug,
@@ -15,7 +16,7 @@ import type { Clock } from "../../lib/clock.js";
 import { AppError, notFoundError } from "../../lib/errors.js";
 import type { AuditService } from "../audit/service.js";
 import type { ContentRepository, Db, ItemWithLive } from "./repository.js";
-import { publishProblems } from "./rules.js";
+import { publishProblems, type MediaStatus } from "./rules.js";
 
 export interface Actor {
   id: string;
@@ -58,6 +59,8 @@ interface Deps {
   clock: Clock;
   /** Called with the cache tags that changed, after the change is committed (NFR-PER-07). */
   afterCommit?: (tags: string[]) => void;
+  /** Looks up library items named in content (FR-MED-07); injected so this module stays apart from media. */
+  mediaStatus?: (ids: string[]) => Promise<MediaStatus>;
 }
 
 /** Same JSON, regardless of key order. */
@@ -153,7 +156,7 @@ export class ContentService {
       const item = await this.mustFind(tx, id);
       this.assertNotTrashed(item);
       this.assertRevision(item, revision);
-      this.assertPublishable(item);
+      await this.assertPublishable(item);
       const tags = await this.goLive(tx, item, actor.id, "content.published", actor);
       return { value: await this.view(tx, id), tags };
     });
@@ -172,7 +175,7 @@ export class ContentService {
       if (item.state !== "DRAFT" && item.state !== "UNPUBLISHED" && item.state !== "SCHEDULED") {
         throw this.wrongState(item.state, "scheduled");
       }
-      this.assertPublishable(item);
+      await this.assertPublishable(item);
       if (scheduledFor.getTime() <= this.deps.clock.now().getTime()) {
         throw new AppError(422, "schedule_in_past", "Choose a time that has not passed yet.");
       }
@@ -312,12 +315,7 @@ export class ContentService {
       const done = await this.write(async (tx) => {
         if (!(await this.repo.lockDue(tx, id, now))) return { value: false, tags: [] };
         const item = await this.mustFind(tx, id);
-        const problems = publishProblems({
-          type: item.type,
-          title: item.title,
-          slug: item.slug,
-          content: item.draft,
-        });
+        const problems = await this.problemsFor(item);
         if (Object.keys(problems).length > 0) {
           // It was complete when scheduled but is not now: back to Draft, and say so.
           await this.save(tx, item, item.revision, { state: "DRAFT", scheduledFor: null });
@@ -460,13 +458,20 @@ export class ContentService {
     }
   }
 
-  private assertPublishable(item: ItemWithLive) {
-    const problems = publishProblems({
-      type: item.type,
-      title: item.title,
-      slug: item.slug,
-      content: item.draft,
-    });
+  private async problemsFor(
+    item: ItemWithLive | { type: ContentType; title: string; slug: string; draft: unknown },
+  ) {
+    const ids = findMediaRefs(item.draft).map((ref) => ref.id);
+    const media =
+      this.deps.mediaStatus && ids.length ? await this.deps.mediaStatus(ids) : new Map();
+    return publishProblems(
+      { type: item.type, title: item.title, slug: item.slug, content: item.draft },
+      media,
+    );
+  }
+
+  private async assertPublishable(item: ItemWithLive) {
+    const problems = await this.problemsFor(item);
     if (Object.keys(problems).length > 0) {
       throw new AppError(422, "publish_blocked", "Fill in the missing details before publishing.", {
         fieldErrors: problems,

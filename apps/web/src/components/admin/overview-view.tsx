@@ -79,9 +79,11 @@ export function OverviewView({ data }: { data: OverviewData }) {
                         {format(m.latest, { time: formatDateTime(alert.latestAt) })}
                       </p>
                     ) : null}
-                    <Link href={`/admin/audit?action=${text.action}`} className="tp-textbtn">
-                      {m.seeLog}
-                    </Link>
+                    {text.action ? (
+                      <Link href={`/admin/audit?action=${text.action}`} className="tp-textbtn">
+                        {m.seeLog}
+                      </Link>
+                    ) : null}
                   </Notice>
                 );
               })}
