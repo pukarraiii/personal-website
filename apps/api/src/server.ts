@@ -3,7 +3,7 @@ import { compose } from "./composition.js";
 import { loadEnv } from "./config/env.js";
 
 const env = loadEnv();
-const { app, prisma, scheduler, refresh } = compose(env);
+const { app, prisma, scheduler, refresh, media } = compose(env);
 const server = app.listen(env.PORT, () => {
   console.log(`API listening on http://localhost:${env.PORT}`);
 });
@@ -14,6 +14,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     server.close(async () => {
       await scheduler.stop();
       await refresh.settle();
+      await media.jobs.settle();
       await prisma.$disconnect();
       process.exit(0);
     });

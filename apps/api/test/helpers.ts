@@ -3,6 +3,7 @@ import supertest from "supertest";
 import { compose } from "../src/composition.js";
 import { loadEnv } from "../src/config/env.js";
 import { MemoryMailer, type Mailer } from "../src/integrations/mailer/mailer.js";
+import { MemoryBlobStore } from "../src/integrations/blob/blob-store.js";
 import type { Revalidator } from "../src/integrations/revalidator/revalidator.js";
 import type { Clock } from "../src/lib/clock.js";
 import { checkPassword } from "../src/modules/auth/password-policy.js";
@@ -23,6 +24,7 @@ export function buildApp(
     afterCommit?: (tags: string[]) => void;
     revalidator?: Revalidator;
     refreshDelaysMs?: number[];
+    blob?: MemoryBlobStore;
   } = {},
 ) {
   const env = loadEnv({
@@ -33,6 +35,7 @@ export function buildApp(
     BETTER_AUTH_SECRET: "test-better-auth-secret-0123456789abcdef",
     BETTER_AUTH_URL: "http://localhost:4000",
     AUTH_RATE_LIMIT_PER_MINUTE: "10000",
+    MEDIA_RATE_LIMIT_PER_MINUTE: "10000",
     RESET_REQUEST_LIMIT: "10000",
     ...extraEnv,
   });
@@ -43,8 +46,9 @@ export type TestApp = ReturnType<typeof buildApp>;
 export async function resetDatabase(t: TestApp) {
   await t.auth.settle(); // background alert e-mails write audit entries too
   await t.refresh.settle(); // and so do refresh calls that are still retrying
+  await t.media.jobs.settle(); // and file removals that are still running
   await t.prisma.$executeRawUnsafe(
-    `truncate "content_item", "content_version", "redirect", "site_setting" cascade`,
+    `truncate "content_item", "content_version", "redirect", "site_setting", "media_asset" cascade`,
   );
   await t.prisma.$transaction([
     t.prisma.auditEntry.deleteMany(),

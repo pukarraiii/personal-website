@@ -18,6 +18,13 @@ export class SettingsRepository {
     return db.siteSetting.findMany({ select: { key: true, value: true } });
   }
 
+  /** Settings whose value mentions a library item (a validated UUID, so no LIKE wildcards). */
+  findReferencing(db: Db, mediaId: string) {
+    const pattern = `%${mediaId}%`;
+    return db.$queryRaw<{ key: string }[]>`
+      SELECT key FROM site_setting WHERE value::text ILIKE ${pattern} ORDER BY key`;
+  }
+
   find(db: Db, key: string) {
     return db.siteSetting.findUnique({ where: { key }, select: { key: true, value: true } });
   }

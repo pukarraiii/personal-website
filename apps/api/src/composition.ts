@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { Env } from "./config/env.js";
 import { createAuth } from "./lib/auth.js";
 import { createPrisma } from "./lib/prisma.js";
@@ -16,7 +17,11 @@ import {
   type Revalidator,
 } from "./integrations/revalidator/revalidator.js";
 import { ContentRepository, ContentService } from "./modules/content/index.js";
+import { MemoryBlobStore, type BlobStore } from "./integrations/blob/blob-store.js";
+import { LocalBlobStore } from "./integrations/blob/local.js";
+import { VercelBlobStore } from "./integrations/blob/vercel.js";
 import { OverviewService, securityAlertSource } from "./modules/insight/index.js";
+import { MediaRepository, MediaService } from "./modules/media/index.js";
 import { SettingsRepository, SettingsService } from "./modules/settings/index.js";
 import { DEV_MAIL_FROM } from "./config/env.js";
 import { UnconfiguredMailer, type Mailer } from "./integrations/mailer/mailer.js";
@@ -29,6 +34,7 @@ export function compose(
     mailer?: Mailer;
     clock?: Clock;
     revalidator?: Revalidator;
+    blob?: BlobStore;
     /** Waits between refresh retries; tests pass short ones. */
     refreshDelaysMs?: number[];
     afterCommit?: (tags: string[]) => void;
@@ -65,8 +71,34 @@ export function compose(
     afterCommit: overrides.afterCommit ?? refresh.dispatch,
   });
   const overview = new OverviewService({ content, sources: [securityAlertSource(audit, clock)] });
+  const blob =
+    overrides.blob ??
+    (env.BLOB_READ_WRITE_TOKEN
+      ? new VercelBlobStore(env.BLOB_READ_WRITE_TOKEN)
+      : env.NODE_ENV === "test"
+        ? new MemoryBlobStore()
+        : new LocalBlobStore(
+            path.resolve(env.MEDIA_LOCAL_DIR ?? ".uploads"),
+            `${env.BETTER_AUTH_URL.replace(/\/$/, "")}/media-files`,
+          ));
+  const media = new MediaService({
+    repo: new MediaRepository(prisma),
+    audit,
+    blob,
+    usage: [{ find: (id) => content.mediaUsage(id) }, { find: (id) => settings.mediaUsage(id) }],
+  });
   const scheduler = new Scheduler(content);
-  const app = createApp({ env, auth, audit, prisma, content, settings, overview });
+  const app = createApp({
+    env,
+    auth,
+    audit,
+    prisma,
+    content,
+    settings,
+    overview,
+    media,
+    mediaFiles: blob instanceof LocalBlobStore ? { directory: blob.directory } : undefined,
+  });
   return {
     app,
     prisma,
@@ -77,6 +109,8 @@ export function compose(
     content,
     settings,
     overview,
+    media,
+    blob,
     clock,
     refresh,
     scheduler,
