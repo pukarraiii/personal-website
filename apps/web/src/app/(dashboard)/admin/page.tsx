@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AdminFrame } from "../../../components/admin/admin-frame";
+import { OverviewView } from "../../../components/admin/overview-view";
 import { RetryButton } from "../../../components/auth/retry-button";
 import { Notice } from "../../../components/forms/notice";
-import { getAccount } from "../../../lib/api/account";
+import { adminGet, getAccount, type OverviewData } from "../../../lib/api/account";
 import { format, messages } from "../../../lib/i18n/messages";
 
-export const metadata: Metadata = { title: messages.dashboard.title };
+export const metadata: Metadata = { title: messages.nav.overview };
 export const dynamic = "force-dynamic";
 
 // Every /admin route checks the session on the server before drawing anything (FR-ACC-02).
@@ -16,7 +17,7 @@ export default async function AdminHomePage() {
   if (account.status === "second_factor_required") redirect("/setup-authenticator");
   if (account.status === "unavailable") {
     return (
-      <AdminFrame name="" title={messages.dashboard.title}>
+      <AdminFrame account={null} title={messages.nav.overview}>
         <div className="tp-stack">
           <Notice tone="error" problem={messages.problems.network} />
           <RetryButton />
@@ -25,12 +26,22 @@ export default async function AdminHomePage() {
     );
   }
 
+  const overview = await adminGet<OverviewData>("/overview");
+  if (overview.status === "signed_out") redirect("/sign-in");
+
   return (
-    <AdminFrame name={account.user.name} title={messages.dashboard.title}>
-      <p className="tp-muted" style={{ marginBottom: 20 }}>
+    <AdminFrame account={account} title={messages.nav.overview}>
+      <p className="tp-muted" style={{ marginBottom: 8 }}>
         {format(messages.dashboard.signedInAs, { name: account.user.name })}
       </p>
-      <Notice title={messages.dashboard.placeholder} />
+      {overview.status === "ok" ? (
+        <OverviewView data={overview.data} />
+      ) : (
+        <div className="tp-stack" style={{ marginTop: 20 }}>
+          <Notice tone="error" problem={messages.overview.unavailable} />
+          <RetryButton />
+        </div>
+      )}
     </AdminFrame>
   );
 }

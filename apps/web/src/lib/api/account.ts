@@ -49,15 +49,24 @@ export interface AccountUser {
   role: string;
 }
 
+/** The numbers the Dashboard needs to look after the session; the API owns them (FR-AUT-13). */
+export interface SessionPolicy {
+  idleSeconds: number;
+  warnBeforeSeconds: number;
+  refreshEverySeconds: number;
+}
+
 export type AccountResult =
-  | { status: "ok"; user: AccountUser }
+  | { status: "ok"; user: AccountUser; session: SessionPolicy }
   | { status: "signed_out" }
   | { status: "second_factor_required" }
   | { status: "unavailable" };
 
 export async function getAccount(): Promise<AccountResult> {
-  const result = await adminGet<{ user: AccountUser }>("/account/me");
-  if (result.status === "ok") return { status: "ok", user: result.data.user };
+  const result = await adminGet<{ user: AccountUser; session: SessionPolicy }>("/account/me");
+  if (result.status === "ok") {
+    return { status: "ok", user: result.data.user, session: result.data.session };
+  }
   if (result.status === "forbidden" || result.status === "invalid") return { status: "signed_out" };
   return result;
 }
@@ -77,4 +86,21 @@ export interface AuditRow {
   action: string;
   outcome: "success" | "failure";
   createdAt: string;
+}
+
+export interface OverviewAlert {
+  id: string;
+  severity: "info" | "warning" | "error";
+  count: number;
+  since: string;
+  latestAt: string | null;
+}
+
+/** What the Overview shows; a part is missing when the role may not see it. */
+export interface OverviewData {
+  content?: {
+    counts: Record<"DRAFT" | "SCHEDULED" | "PUBLISHED" | "UNPUBLISHED" | "TRASH", number>;
+    scheduled: { id: string; type: string; title: string; scheduledFor: string }[];
+  };
+  alerts?: OverviewAlert[];
 }

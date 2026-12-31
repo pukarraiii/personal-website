@@ -23,7 +23,7 @@ export default async function AccountPage() {
   if (account.status === "second_factor_required") redirect("/setup-authenticator");
   if (account.status === "unavailable") {
     return (
-      <AdminFrame name="" title={m.title}>
+      <AdminFrame account={null} title={m.title}>
         <div className="tp-stack">
           <Notice tone="error" problem={messages.problems.network} />
           <RetryButton />
@@ -38,7 +38,7 @@ export default async function AccountPage() {
   const current = rows.find((s) => s.current);
 
   return (
-    <AdminFrame name={account.user.name} title={m.title}>
+    <AdminFrame account={account} title={m.title}>
       <section className="tp-section" aria-labelledby="pw-title">
         <h2 id="pw-title">{m.changePassword.title}</h2>
         <p className="tp-lead-left">{m.changePassword.lead}</p>

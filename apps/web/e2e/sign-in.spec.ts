@@ -12,7 +12,7 @@ test.beforeAll(async () => {
 test("signs in with the password, then the authenticator code", async ({ page }) => {
   await signInUi(page, owner.secret);
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
 });
 
 test("gives one message for a wrong password and an unknown e-mail", async ({ page }) => {

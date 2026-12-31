@@ -263,6 +263,28 @@ export class ContentService {
     });
   }
 
+  // ---------- overview (FR-DSH-02) ----------
+
+  /** How many items are in each state, and what is scheduled next. */
+  async overview(limit = 10) {
+    const counts = await this.repo.countByState(this.repo.client);
+    const scheduled = await this.repo.upcomingScheduled(this.repo.client, limit);
+    return {
+      counts: {
+        DRAFT: counts.DRAFT ?? 0,
+        SCHEDULED: counts.SCHEDULED ?? 0,
+        PUBLISHED: counts.PUBLISHED ?? 0,
+        UNPUBLISHED: counts.UNPUBLISHED ?? 0,
+        TRASH: counts.TRASH ?? 0,
+      },
+      scheduled: scheduled.flatMap((item) =>
+        item.scheduledFor
+          ? [{ id: item.id, type: item.type, title: item.title, scheduledFor: item.scheduledFor }]
+          : [],
+      ),
+    };
+  }
+
   // ---------- jobs ----------
 
   /**

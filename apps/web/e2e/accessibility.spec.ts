@@ -3,6 +3,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { OWNER, WEB_URL } from "./support/env";
 import {
   enrolAuthenticator,
+  expireSessions,
   makeSessionsStale,
   resetOwner,
   type EnrolledOwner,
@@ -136,12 +137,48 @@ test.describe("signed in pages", () => {
     await page.goto("/admin/account");
     await expect(page).toHaveURL(/\/admin\/account$/);
     await openAccountMenu(page);
-    await expect(page.getByRole("link", { name: "Audit log" })).toBeVisible();
+    const menu = page.locator("#account-menu");
+    await expect(menu.getByRole("link", { name: "Account Settings" })).toBeVisible();
     await expectAccessible(page);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("link", { name: "Audit log" })).toBeHidden();
+    await expect(menu).toBeHidden();
     await expect(page.getByRole("button", { name: "Account", exact: true })).toBeFocused();
     await context.close();
+  });
+
+  test("the navigation drawer is accessible at 320 px", async ({ browser }) => {
+    const context = await newContext(browser, SIZES[0]!, "dark", state);
+    const page = await context.newPage();
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/admin$/);
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(page.getByRole("navigation", { name: "Dashboard menu" })).toBeVisible();
+    await expectAccessible(page);
+    await context.close();
+  });
+
+  test("the idle question and the session-ended dialog are accessible", async ({ browser }) => {
+    for (const size of SIZES) {
+      const context = await newContext(browser, size, "dark", state);
+      const page = await context.newPage();
+      await page.clock.install();
+      await page.goto("/admin");
+      await expect(page).toHaveURL(/\/admin$/);
+      await page.clock.fastForward("26:00");
+      await expect(page.getByRole("dialog", { name: "Stay signed in?" })).toBeVisible();
+      await expectAccessible(page);
+
+      await expireSessions();
+      await page.clock.fastForward("31:00");
+      await expect(page.getByRole("dialog", { name: "Sign in again to continue" })).toBeVisible();
+      await expectAccessible(page);
+      await context.close();
+      // Sign the shared state in again for the next size.
+      const fresh = await browser.newContext({ baseURL: WEB_URL });
+      await signInUi(await fresh.newPage(), owner.secret);
+      state = await fresh.storageState();
+      await fresh.close();
+    }
   });
 
   test("the sign-in-again dialog is accessible at 320 px and 1280 px", async ({ browser }) => {

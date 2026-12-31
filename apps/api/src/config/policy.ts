@@ -17,6 +17,12 @@ export const AUTH_POLICY = {
   /** FR-AUT-11 (proposed): reset-link requests allowed per IP per window, so the form cannot flood the inbox. */
   resetRequestLimit: 5,
   resetRequestWindowSeconds: 15 * 60,
+  /** FR-AUT-13 (proposed): the Dashboard asks "Stay signed in?" this long before the idle limit, in seconds. */
+  idleWarningSeconds: 5 * 60,
+  /** FR-AUT-13 (proposed): while the Owner is active the Dashboard refreshes the session at most this often, in seconds. */
+  activityRefreshSeconds: 5 * 60,
+  /** FR-DSH-05 (proposed): the Overview reports security events from this many days back. */
+  securityAlertWindowDays: 7,
   /** FR-AUD-04 (proposed): audit entries are kept 12 months. The deletion job comes with the retention tasks. */
   auditRetentionDays: 365,
   /** FR-AUT-15: how recent a sign-in must be for sensitive actions, in seconds. */

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { API_URL } from "./support/env";
 import { enrolAuthenticator, resetOwner, type EnrolledOwner } from "./support/state";
-import { openAccountMenu, signInUi } from "./support/ui";
+import { signInUi } from "./support/ui";
 
 // General Settings (FR-SET-01, 02, 06, 07). Each test starts from a fresh Owner.
 let owner: EnrolledOwner;
@@ -16,10 +16,12 @@ test.beforeEach(async ({ page }) => {
 const publicSettings = async (request: import("@playwright/test").APIRequestContext) =>
   (await (await request.get(`${API_URL}/api/v1/public/settings`)).json()).settings;
 
-test("is reachable from the account menu", async ({ page }) => {
+test("is reachable from the side navigation", async ({ page }) => {
   await page.goto("/admin");
-  await openAccountMenu(page);
-  await page.getByRole("link", { name: "General Settings" }).click();
+  await page
+    .getByRole("navigation", { name: "Dashboard", exact: true })
+    .getByRole("link", { name: "General Settings" })
+    .click();
   await expect(page).toHaveURL(/\/admin\/settings$/);
   await expect(page.getByRole("heading", { level: 1, name: "General Settings" })).toBeVisible();
 });

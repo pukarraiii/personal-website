@@ -55,6 +55,38 @@ export class AuditService {
     }
   }
 
+  /**
+   * Counts of security-relevant events since a time, for the Overview (FR-DSH-05). Counts and times
+   * only: nothing about who or from where.
+   */
+  async securitySummary(since: Date) {
+    const actions = ["auth.sign_in_failed", "auth.second_factor_failed", "auth.account_locked"];
+    const rows = await this.prisma.auditEntry.groupBy({
+      by: ["action"],
+      where: { action: { in: actions }, createdAt: { gte: since } },
+      _count: { _all: true },
+      _max: { createdAt: true },
+    });
+    const newDevice = await this.prisma.auditEntry.aggregate({
+      where: {
+        action: "auth.alert_sent",
+        createdAt: { gte: since },
+        detail: { path: ["kind"], equals: "new_device" },
+      },
+      _count: { _all: true },
+      _max: { createdAt: true },
+    });
+    const byAction = new Map(
+      rows.map((r) => [r.action, { count: r._count._all, latest: r._max.createdAt }]),
+    );
+    return {
+      signInFailed: byAction.get("auth.sign_in_failed") ?? { count: 0, latest: null },
+      secondFactorFailed: byAction.get("auth.second_factor_failed") ?? { count: 0, latest: null },
+      accountLocked: byAction.get("auth.account_locked") ?? { count: 0, latest: null },
+      newDevice: { count: newDevice._count._all, latest: newDevice._max.createdAt },
+    };
+  }
+
   /** FR-AUD-05: view and filter. Bounded: at most 100 rows a call, newest first. */
   async list(filter: AuditFilter) {
     const { limit, before, from, to, action, outcome } = filter;
