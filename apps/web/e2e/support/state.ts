@@ -18,7 +18,7 @@ async function withDb<T>(work: (client: pg.Client) => Promise<T>): Promise<T> {
 export async function resetOwner(): Promise<void> {
   await withDb((db) =>
     db.query(
-      `truncate "session", "twoFactor", "account", "verification", "login_throttle", "audit_entry", "user", "content_item", "content_version", "redirect", "site_setting" cascade`,
+      `truncate "session", "twoFactor", "account", "verification", "login_throttle", "audit_entry", "user", "content_item", "content_version", "redirect", "site_setting", "media_asset" cascade`,
     ),
   );
   await clearMail();

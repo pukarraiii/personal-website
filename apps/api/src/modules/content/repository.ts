@@ -163,6 +163,22 @@ export class ContentRepository {
     });
   }
 
+  // ----- where media is used (FR-MED-09) -----
+
+  /**
+   * Items whose working copy or live copy mention a library item. `id` is a validated UUID, so it
+   * holds no characters that mean anything to LIKE.
+   */
+  findReferencing(db: Db, mediaId: string) {
+    const pattern = `%${mediaId}%`;
+    return db.$queryRaw<{ id: string; type: string; title: string; state: string }[]>`
+      SELECT DISTINCT i.id, i.type::text AS type, i.title, i.state::text AS state
+      FROM content_item i
+      LEFT JOIN content_version v ON v.id = i."publishedVersionId"
+      WHERE i.draft::text ILIKE ${pattern} OR v.content::text ILIKE ${pattern}
+      ORDER BY i.title`;
+  }
+
   // ----- overview -----
 
   async countByState(db: Db): Promise<Partial<Record<ContentState, number>>> {

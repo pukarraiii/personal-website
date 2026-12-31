@@ -84,6 +84,12 @@ export class SettingsService {
     return { value, warnings };
   }
 
+  /** FR-MED-09: which settings use a library item. */
+  async mediaUsage(mediaId: string) {
+    const rows = await this.deps.repo.findReferencing(this.deps.repo.client, mediaId);
+    return rows.map((row) => ({ type: "setting" as const, id: row.key, label: row.key }));
+  }
+
   /** What a visitor may know (FR-SET-02: contact details and links are shown publicly). */
   async getPublic(): Promise<Partial<SettingValues>> {
     const all = await this.getAll();

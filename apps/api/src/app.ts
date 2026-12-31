@@ -21,6 +21,7 @@ import {
 } from "./modules/content/index.js";
 import { healthRouter } from "./modules/health/routes.js";
 import { overviewRouter, type OverviewService } from "./modules/insight/index.js";
+import { mediaAdminRouter, mediaPublicRouter, type MediaService } from "./modules/media/index.js";
 import {
   settingsAdminRouter,
   settingsPublicRouter,
@@ -35,10 +36,23 @@ export interface AppDeps {
   content: ContentService;
   settings: SettingsService;
   overview: OverviewService;
+  media: MediaService;
+  /** Development and tests only: the folder the local file store writes to, served at /media-files. */
+  mediaFiles?: { directory: string } | undefined;
 }
 
 // Builds the app without listening, so tests can call it in-process.
-export function createApp({ env, auth, audit, prisma, content, settings, overview }: AppDeps) {
+export function createApp({
+  env,
+  auth,
+  audit,
+  prisma,
+  content,
+  settings,
+  overview,
+  media,
+  mediaFiles,
+}: AppDeps) {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", env.NODE_ENV === "production" ? 1 : false);
@@ -69,11 +83,32 @@ export function createApp({ env, auth, audit, prisma, content, settings, overvie
   );
   app.all("/api/v1/auth/*splat", toNodeHandler(auth));
 
+  // Development only: files from the local store. Never executed or sniffed: the type comes from the
+  // file name the app chose, `nosniff` is on, and the policy forbids loading or running anything.
+  if (mediaFiles && env.NODE_ENV !== "production") {
+    app.use(
+      "/media-files",
+      express.static(mediaFiles.directory, {
+        index: false,
+        dotfiles: "deny",
+        setHeaders: (res) => {
+          res.setHeader("X-Content-Type-Options", "nosniff");
+          res.setHeader(
+            "Content-Security-Policy",
+            "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+          );
+          res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+        },
+      }),
+    );
+  }
+
   app.use(express.json({ limit: "100kb" }));
   app.use("/api/v1/health", healthRouter);
   // Visitors: published content only, no session (BR-01).
   app.use("/api/v1/public", contentPublicRouter(content));
   app.use("/api/v1/public", settingsPublicRouter(settings));
+  app.use("/api/v1/public", mediaPublicRouter(media));
 
   // Everything under /admin needs a live session with a second factor, then a permission.
   const admin = express.Router();
@@ -85,6 +120,17 @@ export function createApp({ env, auth, audit, prisma, content, settings, overvie
   admin.use("/content", contentAdminRouter(content));
   admin.use("/settings", settingsAdminRouter(settings));
   admin.use("/overview", overviewRouter(overview));
+  admin.use(
+    "/media",
+    rateLimit({
+      windowMs: 60_000,
+      limit: env.MEDIA_RATE_LIMIT_PER_MINUTE,
+      skip: (req) => req.method === "GET",
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+    mediaAdminRouter(media),
+  );
   app.use("/api/v1/admin", admin);
 
   app.use(notFound);

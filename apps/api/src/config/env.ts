@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEDIA_POLICY } from "./media.js";
 
 // The only place that reads process.env (apps/api/CLAUDE.md). Fails fast on bad config.
 const schema = z.object({
@@ -17,12 +18,22 @@ const schema = z.object({
   OWNER_PASSWORD: z.string().optional(),
   /** NFR-SEC-08: requests per minute per IP on sign-in and recovery routes. */
   AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+  /** Uploads, replacements, edits and deletes per minute from one address (see MEDIA_POLICY). */
+  MEDIA_RATE_LIMIT_PER_MINUTE: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .default(MEDIA_POLICY.uploadsPerMinute),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().optional(),
   /** OI-07: the sender address is not decided yet. Required in production, placeholder in dev. */
   MAIL_FROM: z.string().min(3).optional(),
   /** Where the web app's refresh route is (NFR-PER-07). Required in production; REVALIDATE_SECRET signs the call. */
   REVALIDATE_URL: z.string().url().optional(),
+  /** Media storage (Vercel Blob). Required in production; development uses a local folder without it. */
+  BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+  /** Development only: where uploaded files are kept when there is no token. */
+  MEDIA_LOCAL_DIR: z.string().min(1).optional(),
   /** FR-AUT-11 (proposed): reset requests per IP per window; see AUTH_POLICY. */
   RESET_REQUEST_LIMIT: z.coerce.number().int().min(1).optional(),
 });
@@ -39,6 +50,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       .map((i) => `  ${i.path.join(".")}: ${i.message}`)
       .join("\n");
     throw new Error(`Invalid environment settings:\n${problems}`);
+  }
+  if (result.data.NODE_ENV === "production" && !result.data.BLOB_READ_WRITE_TOKEN) {
+    throw new Error(
+      "Invalid environment settings:\n  BLOB_READ_WRITE_TOKEN is required in production",
+    );
   }
   if (result.data.NODE_ENV === "production" && !result.data.REVALIDATE_URL) {
     throw new Error("Invalid environment settings:\n  REVALIDATE_URL is required in production");

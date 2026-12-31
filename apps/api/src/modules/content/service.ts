@@ -263,6 +263,19 @@ export class ContentService {
     });
   }
 
+  // ---------- where media is used (FR-MED-09) ----------
+
+  async mediaUsage(mediaId: string) {
+    const rows = await this.repo.findReferencing(this.repo.client, mediaId);
+    return rows.map((row) => ({
+      type: "content" as const,
+      id: row.id,
+      label: row.title,
+      contentType: row.type,
+      state: row.state,
+    }));
+  }
+
   // ---------- overview (FR-DSH-02) ----------
 
   /** How many items are in each state, and what is scheduled next. */

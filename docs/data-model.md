@@ -11,7 +11,7 @@ Source: SRS chapter 10 (logical model, not a database design). The Prisma schema
 | Content item | Page, section, service, project, testimonial or profile entry | type, title, slug, state, dates, order, metadata | Possible |
 | Version | Snapshot of a content item | number, content, author, time | Possible |
 | Category / tag | Classification | name, slug, type | No |
-| Media asset | Image or document | file, type, size, alt text, variants | Possible |
+| Media asset | Image, vector drawing or document | kind, type, original name, size, width and height, alt text, decorative flag, title, caption, stored files (original + WebP sizes), generation, uploaded by | Possible |
 | Menu item | Navigation entry | label, target, menu, order | No |
 | Redirect | Former-address mapping | old path, new path | No |
 | Enquiry | Visitor message | reference, contact, message, service, status, source | Yes |
@@ -21,6 +21,10 @@ Source: SRS chapter 10 (logical model, not a database design). The Prisma schema
 | Notification | Message issued by the product | event, recipient, delivery status | Yes |
 | Audit entry | Record of an action | actor, action, object, time, outcome | Yes |
 | Site setting | Configuration value | key, value, changed by, time | Possible |
+
+### Media asset (Phase 3)
+
+`media_asset`: one row per library item. `files` is a list of the stored files (key, public address, role original or variant, type, width, bytes). Files are stored under `media/{id}/g{generation}/…`; "Replace file" raises the generation, so the address changes and old copies in browsers and caches are never mixed with new ones. `bytes` is the sum of all stored files and drives the storage meter. Content and settings refer to an item as `{ "mediaId": "<uuid>" }`; that shape is defined once in `packages/shared/src/media.ts` (`findMediaRefs`) and is how "where is this used" is answered. Nothing from inside an uploaded file (EXIF, location, camera, author) is kept.
 
 ## Integrity rules (all Must unless noted)
 

@@ -219,3 +219,42 @@ model SiteSetting {
 
   @@map("site_setting")
 }
+
+// ---------- Media library (FR-MED-*, DR-02, DR-07) ----------
+
+// Mirrors MEDIA_KINDS in packages/shared.
+enum MediaKind {
+  IMAGE
+  VECTOR
+  DOCUMENT
+}
+
+// One image, vector or document and everything stored for it. The Owner's words about it (title,
+// alternative text, caption) live here; the files are in the blob store, listed in `files`.
+model MediaAsset {
+  id           String    @id @default(uuid())
+  kind         MediaKind
+  mimeType     String
+  /// The name it was uploaded with, cleaned, for display only. Never used as a storage path.
+  originalName String
+  title        String?
+  altText      String?
+  /// Marked as decoration: needs no alternative text (FR-MED-07).
+  decorative   Boolean   @default(false)
+  caption      String?
+  width        Int?
+  height       Int?
+  /// Bytes of every stored file of this item: the storage meter adds these up (FR-MED-10).
+  bytes        Int
+  /// The stored files: [{ key, url, role: "original" | "variant", mimeType, width, bytes }].
+  files        Json
+  /// Goes up each time the file is replaced; part of the storage path so a cached copy is never reused.
+  generation   Int       @default(1)
+  uploadedById String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @db.Timestamptz
+
+  @@index([kind, createdAt])
+  @@index([createdAt])
+  @@map("media_asset")
+}

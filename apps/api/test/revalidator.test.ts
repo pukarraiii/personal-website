@@ -119,7 +119,15 @@ describe("settings for the refresh address", () => {
     BETTER_AUTH_URL: "http://localhost:4000",
     SMTP_HOST: "127.0.0.1",
     MAIL_FROM: "Site <no-reply@example.test>",
+    BLOB_READ_WRITE_TOKEN: "test-token-not-real",
   };
+  it("needs file storage in production", () => {
+    const without: Record<string, string> = { ...base };
+    delete without.BLOB_READ_WRITE_TOKEN;
+    expect(() =>
+      loadEnv({ ...without, REVALIDATE_URL: "https://site.example/api/revalidate" }),
+    ).toThrow(/BLOB_READ_WRITE_TOKEN is required in production/);
+  });
   it("is required in production and optional elsewhere", () => {
     expect(() => loadEnv(base)).toThrow(/REVALIDATE_URL is required in production/);
     expect(() =>

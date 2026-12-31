@@ -13,3 +13,5 @@ test-results
 .pnpm-store
 
 .next-e2e
+
+apps/api/.uploads
