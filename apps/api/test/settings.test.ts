@@ -211,7 +211,13 @@ describe("what visitors can read (FR-SET-02, FR-SET-06)", () => {
 
     const res = await agent(t).get(PUBLIC);
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body.settings).sort()).toEqual(["contact", "locale", "site", "theme"]);
+    expect(Object.keys(res.body.settings).sort()).toEqual([
+      "brand",
+      "contact",
+      "locale",
+      "site",
+      "theme",
+    ]);
     expect(res.body.settings.site.name).toBe("Studio Pukar");
     expect(res.body.settings.locale.maintenanceMode).toBe(true);
     expect(JSON.stringify(res.body)).not.toMatch(/secret@example|updatedBy|notifications/);
@@ -219,6 +225,9 @@ describe("what visitors can read (FR-SET-02, FR-SET-06)", () => {
 
   it("shows defaults before anything is saved", async () => {
     const res = await agent(t).get(PUBLIC);
-    expect(res.body.settings).toEqual(SETTING_DEFAULTS);
+    expect(res.body.settings).toEqual({
+      ...SETTING_DEFAULTS,
+      brand: { brandMark: null, siteIcon: null },
+    });
   });
 });

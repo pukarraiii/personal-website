@@ -7,8 +7,10 @@ import {
   type ContrastWarning,
   type SettingKey,
   type SettingValues,
+  type SiteSetting,
 } from "@app/shared";
 import type { Prisma } from "../../generated/prisma/client.js";
+import { AppError } from "../../lib/errors.js";
 import type { AuditService } from "../audit/service.js";
 import type { Db, SettingsRepository } from "./repository.js";
 
@@ -23,6 +25,11 @@ interface Deps {
   audit: AuditService;
   /** Called with the cache tags to refresh once a change has committed (NFR-PER-07). */
   afterCommit?: (tags: string[]) => void;
+  /** Library lookups (FR-SET-01), injected so this module stays apart from media. */
+  media?: {
+    readiness: (ids: string[]) => Promise<Map<string, { kind: string; ready: boolean }>>;
+    findPublic: (id: string) => Promise<unknown>;
+  };
 }
 
 export class SettingsService {
@@ -65,6 +72,7 @@ export class SettingsService {
     key: K,
     value: SettingValues[K],
   ): Promise<{ value: SettingValues[K]; warnings: ContrastWarning[] }> {
+    if (key === "site") value = (await this.checkedSite(value as SiteSetting)) as SettingValues[K];
     await this.deps.repo.transaction(async (tx) => {
       await this.deps.repo.save(tx, key, value as Prisma.InputJsonValue, actor.id);
       // Only the name of the setting is recorded, never what it was changed to.
@@ -84,6 +92,35 @@ export class SettingsService {
     return { value, warnings };
   }
 
+  /**
+   * FR-SET-01: the brand mark and site icon must be pictures in the library that are ready to show
+   * (alternative text or decorative). A field left out keeps what is saved.
+   */
+  private async checkedSite(input: SiteSetting): Promise<SiteSetting> {
+    const current = await this.get("site");
+    const next: SiteSetting = { ...input };
+    const fieldErrors: Record<string, string[]> = {};
+    for (const field of ["brandMark", "siteIcon"] as const) {
+      if (input[field] === undefined) {
+        if (current[field]) next[field] = current[field];
+        continue;
+      }
+      if (input[field] === null) continue;
+      const id = input[field].mediaId.toLowerCase();
+      const found = (await this.deps.media?.readiness([id]))?.get(id);
+      if (!found) fieldErrors[field] = ["media_missing"];
+      else if (found.kind === "DOCUMENT") fieldErrors[field] = ["media_not_image"];
+      else if (!found.ready) fieldErrors[field] = ["media_alt_missing"];
+      else next[field] = { mediaId: id };
+    }
+    if (Object.keys(fieldErrors).length > 0) {
+      throw new AppError(422, "invalid_setting", "Choose a picture that has alternative text.", {
+        fieldErrors,
+      });
+    }
+    return next;
+  }
+
   /** FR-MED-09: which settings use a library item. */
   async mediaUsage(mediaId: string) {
     const rows = await this.deps.repo.findReferencing(this.deps.repo.client, mediaId);
@@ -91,12 +128,19 @@ export class SettingsService {
   }
 
   /** What a visitor may know (FR-SET-02: contact details and links are shown publicly). */
-  async getPublic(): Promise<Partial<SettingValues>> {
+  async getPublic(): Promise<Partial<SettingValues> & { brand?: Record<string, unknown> }> {
     const all = await this.getAll();
-    const result: Partial<SettingValues> = {};
+    const result: Partial<SettingValues> & { brand?: Record<string, unknown> } = {};
     for (const key of SETTING_KEYS) {
       if (PUBLIC_SETTING_KEYS.includes(key)) Object.assign(result, { [key]: all[key] });
     }
+    // The brand mark and icon as a page needs them, so the web app makes no second request.
+    const find = async (ref?: { mediaId: string } | null) =>
+      ref ? ((await this.deps.media?.findPublic(ref.mediaId)) ?? null) : null;
+    result.brand = {
+      brandMark: await find(all.site.brandMark),
+      siteIcon: await find(all.site.siteIcon),
+    };
     return result;
   }
 }

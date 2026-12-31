@@ -392,6 +392,11 @@ export const messages = {
         many: "{count} failed sign-ins in the last 7 days.",
         action: "auth.sign_in_failed",
       },
+      "storage.near_limit": {
+        one: "File storage is {count}% full.",
+        many: "File storage is {count}% full.",
+        action: "",
+      },
       "security.new_device": {
         one: "One sign-in from a new device in the last 7 days.",
         many: "{count} sign-ins from new devices in the last 7 days.",
