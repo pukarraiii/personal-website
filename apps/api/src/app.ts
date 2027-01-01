@@ -64,7 +64,14 @@ export function createApp({
   app.set("trust proxy", env.NODE_ENV === "production" ? 1 : false);
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
-  app.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }));
+  app.use(
+    rateLimit({
+      windowMs: 60_000,
+      limit: env.RATE_LIMIT_PER_MINUTE,
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+  );
 
   // NFR-SEC-08: tighter limit on sign-in and recovery. Better Auth must see the raw body, so
   // it is mounted before express.json().

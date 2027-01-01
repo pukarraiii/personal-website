@@ -18,6 +18,8 @@ const schema = z.object({
   OWNER_PASSWORD: z.string().optional(),
   /** NFR-SEC-08: requests per minute per IP on sign-in and recovery routes. */
   AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(30),
+  /** Every request from one address per minute, whatever it is for. The default is the production value. */
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
   /** Uploads, replacements, edits and deletes per minute from one address (see MEDIA_POLICY). */
   MEDIA_RATE_LIMIT_PER_MINUTE: z.coerce
     .number()
