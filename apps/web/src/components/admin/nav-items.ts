@@ -19,6 +19,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     heading: m.contentGroup,
     items: [
+      { href: "/admin/content/service", label: m.services },
+      { href: "/admin/content/testimonial", label: m.testimonials },
       { href: "/admin/content/page", label: m.pages },
       { href: "/admin/media", label: m.mediaLibrary },
     ],

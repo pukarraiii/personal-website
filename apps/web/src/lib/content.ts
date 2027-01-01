@@ -34,7 +34,7 @@ export interface ContentVersionRow {
 export const CONTENT_PAGE_SIZE = 50;
 
 /** The types that have an editor screen so far. Each editor PR adds its type here and in `editors.tsx`. */
-export const EDITABLE_TYPES: readonly ContentType[] = ["PAGE"];
+export const EDITABLE_TYPES: readonly ContentType[] = ["SERVICE", "TESTIMONIAL", "PAGE"];
 
 /** The Nepal offset has no daylight saving, so a fixed +05:45 is safe (DR-03, FR-CNT-05). */
 const NEPAL_OFFSET = "+05:45";
