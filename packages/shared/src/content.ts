@@ -1,3 +1,4 @@
+import { linkTargetSchema } from "./fields/content-fields.js";
 import { z } from "zod";
 import { CONTENT_STATES, CONTENT_TYPES, type ContentType } from "./enums.js";
 
@@ -21,6 +22,7 @@ const PUBLIC_BASE: Record<ContentType, string | null> = {
 };
 
 export function publicPath(type: ContentType, slug: string): string | null {
+  if (type === "PAGE" && slug === HOME_SLUG) return "/";
   const base = PUBLIC_BASE[type];
   return base === null ? null : `${base}/${slug}`;
 }
@@ -37,12 +39,15 @@ export function contentTypeFromParam(value: string): ContentType | null {
 // ---------- Slugs (FR-PGM-08, DR-01, DR-04) ----------
 
 export const SLUG_MAX_LENGTH = 80;
+/** The locked Home page (FR-HOM-10). */
+export const HOME_SLUG = "home";
 const SLUG_PATTERN = /^[\p{L}\p{N}\p{M}]+(?:-[\p{L}\p{N}\p{M}]+)*$/u;
 
 /** Slugs of custom pages sit at the site root, so they must not collide with a real route. */
 export const RESERVED_PAGE_SLUGS: readonly string[] = [
   "admin",
   "api",
+  "home",
   "sign-in",
   "forgot-password",
   "reset-password",
@@ -131,6 +136,11 @@ export const listContentQuerySchema = z
   .object({
     type: contentTypeSchema.optional(),
     state: contentStateSchema.optional(),
+    /** FR-CNT-12: words in the title. */
+    q: z.string().trim().max(100).optional(),
+    /** FR-CNT-12: only projects in this category. */
+    categoryId: z.uuid().optional(),
+    sort: z.enum(["updated", "title", "published", "order"]).default("updated"),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     before: z.coerce.date().optional(),
   })
@@ -141,3 +151,74 @@ export type ListContentQuery = z.infer<typeof listContentQuerySchema>;
 export const CONTENT_VERSIONS_KEPT = 20;
 /** Days an item stays in Trash before it is removed for good (FR-CNT-11, BR-05; proposed). */
 export const TRASH_RETENTION_DAYS = 30;
+
+// ---------- Order, copies and withdrawal (FR-CNT-12, FR-SVM-01, FR-TSM-04) ----------
+
+/** The new order of every live item of one type, first to last (FR-SVM-02, FR-PRM-07, FR-PGM-03). */
+export const reorderContentSchema = z
+  .object({
+    type: contentTypeSchema,
+    ids: z
+      .array(z.uuid())
+      .min(1)
+      .max(500)
+      .refine((ids) => new Set(ids).size === ids.length, "duplicate"),
+  })
+  .strict();
+export type ReorderContentInput = z.infer<typeof reorderContentSchema>;
+
+// ---------- Categories, tags and menus (FR-PRM-02, 03, 08; FR-PGM-06, FR-NAV-03) ----------
+
+export const TAXONOMY_KINDS = ["categories", "tags"] as const;
+export type TaxonomyKind = (typeof TAXONOMY_KINDS)[number];
+export const taxonomyKindSchema = z.enum(TAXONOMY_KINDS);
+
+export const taxonomyNameSchema = z
+  .object({ name: z.string().trim().min(1, "required").max(50, "too_long") })
+  .strict();
+export const mergeTaxonomySchema = z.object({ intoId: z.uuid() }).strict();
+/** Deleting something in use needs a replacement, or a clear yes to remove it from the projects (FR-PRM-08). */
+export const deleteTaxonomySchema = z
+  .object({ replacementId: z.uuid().optional(), confirmRemoval: z.boolean().optional() })
+  .strict();
+
+export const MENU_KINDS = ["PRIMARY", "FOOTER"] as const;
+export type MenuKindName = (typeof MENU_KINDS)[number];
+export const menuKindSchema = z.enum(MENU_KINDS);
+export const MENU_LABEL_MAX = 30;
+
+/** An entry points at a content item, or at an address (a page on this site or a secure outside address). */
+export const menuEntrySchema = z
+  .object({
+    menu: menuKindSchema,
+    label: z.string().trim().min(1, "required").max(MENU_LABEL_MAX, "too_long"),
+    contentId: z.uuid().optional(),
+    url: linkTargetSchema.optional(),
+    visible: z.boolean().default(true),
+  })
+  .strict()
+  .refine((v) => (v.contentId === undefined) !== (v.url === undefined), {
+    message: "one_target",
+    path: ["url"],
+  });
+export type MenuEntryInput = z.infer<typeof menuEntrySchema>;
+
+export const updateMenuEntrySchema = z
+  .object({
+    label: z.string().trim().min(1, "required").max(MENU_LABEL_MAX, "too_long").optional(),
+    contentId: z.uuid().nullable().optional(),
+    url: linkTargetSchema.nullable().optional(),
+    visible: z.boolean().optional(),
+  })
+  .strict();
+export type UpdateMenuEntryInput = z.infer<typeof updateMenuEntrySchema>;
+
+export const reorderMenuSchema = z
+  .object({
+    menu: menuKindSchema,
+    ids: z
+      .array(z.uuid())
+      .max(100)
+      .refine((ids) => new Set(ids).size === ids.length, "duplicate"),
+  })
+  .strict();

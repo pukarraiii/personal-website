@@ -5,3 +5,5 @@ export * from "./auth.js";
 export * from "./content.js";
 export * from "./settings.js";
 export * from "./media.js";
+export * from "./fields/richtext.js";
+export * from "./fields/content-fields.js";

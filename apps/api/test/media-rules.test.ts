@@ -1,7 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MEDIA_POLICY } from "../src/config/media.js";
 import { buildApp, createOwner, resetDatabase, signedInOwner, type TestApp } from "./helpers.js";
+import { SERVICE_FIELDS, doc as textDoc } from "./content-fixtures.js";
 import { pdf, png } from "./media-fixtures.js";
+
+/** A description that is a paragraph followed by these pictures. */
+const richImages = (ids: string[]) => ({
+  type: "doc",
+  content: [
+    ...textDoc("Full description.").content,
+    ...ids.map((mediaId) => ({ type: "image", attrs: { mediaId } })),
+  ],
+});
 
 const MEDIA = "/api/v1/admin/media";
 const CONTENT = "/api/v1/admin/content";
@@ -31,7 +41,9 @@ async function image(a: Owner, fields: Record<string, string> = {}) {
   return res.body.id as string;
 }
 async function service(a: Owner, content: Record<string, unknown>) {
-  const res = await a.post(CONTENT).send({ type: "SERVICE", title: "Brand Design", content });
+  const res = await a
+    .post(CONTENT)
+    .send({ type: "SERVICE", title: "Brand Design", content: { ...SERVICE_FIELDS, ...content } });
   expect(res.status).toBe(201);
   return res.body as { id: string; revision: number };
 }
@@ -58,7 +70,7 @@ describe("publishing with pictures (FR-MED-07, FR-CNT-10)", () => {
     expect((await publish(a, first)).status).toBe(200);
 
     const decorative = await image(a);
-    const second = await service(a, { gallery: [{ mediaId: decorative }] });
+    const second = await service(a, { description: richImages([decorative]) });
     expect((await publish(a, second)).status).toBe(422);
     await a.patch(`${MEDIA}/${decorative}`).send({ decorative: true });
     expect((await publish(a, second)).status).toBe(200);
@@ -68,19 +80,19 @@ describe("publishing with pictures (FR-MED-07, FR-CNT-10)", () => {
     const a = await ownerAgent();
     const item = await service(a, {
       image: { mediaId: "11111111-2222-4333-8444-555555555555" },
-      gallery: [{ mediaId: await image(a, { altText: "ok" }) }, { mediaId: await image(a) }],
+      description: richImages([await image(a, { altText: "ok" }), await image(a)]),
     });
     const res = await publish(a, item);
     expect(res.body.error.fieldErrors).toEqual({
       "content.image": ["media_missing"],
-      "content.gallery[1]": ["media_alt_missing"],
+      "content.description": ["media_alt_missing"],
     });
   });
 
   it("does not ask a document for alternative text", async () => {
     const a = await ownerAgent();
     const doc = await a.post(MEDIA).attach("file", pdf(), { filename: "a.pdf" });
-    const item = await service(a, { download: { mediaId: doc.body.id } });
+    const item = await service(a, { description: richImages([doc.body.id]) });
     expect((await publish(a, item)).status).toBe(200);
   });
 

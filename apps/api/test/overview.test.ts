@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AUTH_POLICY } from "../src/config/policy.js";
+import { PAGE_FIELDS, SERVICE_FIELDS } from "./content-fixtures.js";
 import {
   agent,
   buildApp,
@@ -39,7 +40,9 @@ async function ownerAgent() {
 const get = async (a: Owner) => (await a.get(OVERVIEW)).body;
 
 async function createItem(a: Owner, title: string, type = "SERVICE") {
-  const res = await a.post(CONTENT).send({ type, title });
+  const res = await a
+    .post(CONTENT)
+    .send({ type, title, content: type === "SERVICE" ? SERVICE_FIELDS : PAGE_FIELDS });
   return res.body as { id: string; revision: number };
 }
 
@@ -109,7 +112,7 @@ describe("content counts and scheduled items (FR-DSH-02)", () => {
     const { agent: a } = await ownerAgent();
     const base = Date.now() + DAY;
     for (let i = 12; i >= 1; i -= 1) {
-      const item = await createItem(a, `Timed ${i}`, i % 2 ? "SERVICE" : "PROJECT");
+      const item = await createItem(a, `Timed ${i}`, i % 2 ? "SERVICE" : "PAGE");
       await a.post(`${CONTENT}/${item.id}/schedule`).send({
         revision: item.revision,
         scheduledFor: new Date(base + i * 3_600_000).toISOString(),

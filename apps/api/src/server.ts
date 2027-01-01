@@ -3,10 +3,13 @@ import { compose } from "./composition.js";
 import { loadEnv } from "./config/env.js";
 
 const env = loadEnv();
-const { app, prisma, scheduler, refresh, media } = compose(env);
+const { app, prisma, scheduler, refresh, media, content } = compose(env);
 const server = app.listen(env.PORT, () => {
   console.log(`API listening on http://localhost:${env.PORT}`);
 });
+void content
+  .ensureHome()
+  .catch((err: unknown) => console.error("Creating the Home page failed:", err));
 scheduler.start(); // publish due items and remove old Trash, once a minute
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

@@ -21,6 +21,8 @@ import {
 } from "./modules/content/index.js";
 import { healthRouter } from "./modules/health/routes.js";
 import { overviewRouter, type OverviewService } from "./modules/insight/index.js";
+import { menusAdminRouter, menusPublicRouter, type MenuService } from "./modules/menus/index.js";
+import { taxonomyAdminRouter, type TaxonomyService } from "./modules/taxonomy/index.js";
 import { mediaAdminRouter, mediaPublicRouter, type MediaService } from "./modules/media/index.js";
 import {
   settingsAdminRouter,
@@ -37,6 +39,8 @@ export interface AppDeps {
   settings: SettingsService;
   overview: OverviewService;
   media: MediaService;
+  taxonomy: TaxonomyService;
+  menus: MenuService;
   /** Development and tests only: the folder the local file store writes to, served at /media-files. */
   mediaFiles?: { directory: string } | undefined;
 }
@@ -51,6 +55,8 @@ export function createApp({
   settings,
   overview,
   media,
+  taxonomy,
+  menus,
   mediaFiles,
 }: AppDeps) {
   const app = express();
@@ -58,7 +64,14 @@ export function createApp({
   app.set("trust proxy", env.NODE_ENV === "production" ? 1 : false);
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
-  app.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }));
+  app.use(
+    rateLimit({
+      windowMs: 60_000,
+      limit: env.RATE_LIMIT_PER_MINUTE,
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+  );
 
   // NFR-SEC-08: tighter limit on sign-in and recovery. Better Auth must see the raw body, so
   // it is mounted before express.json().
@@ -109,6 +122,7 @@ export function createApp({
   app.use("/api/v1/public", contentPublicRouter(content));
   app.use("/api/v1/public", settingsPublicRouter(settings));
   app.use("/api/v1/public", mediaPublicRouter(media));
+  app.use("/api/v1/public", menusPublicRouter(menus));
 
   // Everything under /admin needs a live session with a second factor, then a permission.
   const admin = express.Router();
@@ -118,6 +132,8 @@ export function createApp({
   admin.use("/account/sessions", sessionsRouter(prisma, audit));
   admin.use("/audit", requirePermission("audit:read"), auditRouter(audit));
   admin.use("/content", contentAdminRouter(content));
+  admin.use("/taxonomy", taxonomyAdminRouter(taxonomy));
+  admin.use("/menus", menusAdminRouter(menus));
   admin.use("/settings", settingsAdminRouter(settings));
   admin.use("/overview", overviewRouter(overview));
   admin.use(

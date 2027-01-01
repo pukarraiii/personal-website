@@ -162,9 +162,12 @@ model ContentItem {
   publishedAt        DateTime?    @db.Timestamptz
   trashedAt          DateTime?    @db.Timestamptz
   sortOrder          Int          @default(0)
+  /// The locked Home page: it cannot be trashed or unpublished (FR-HOM-10).
+  system             Boolean      @default(false)
   createdAt          DateTime     @default(now()) @db.Timestamptz
   updatedAt          DateTime     @updatedAt @db.Timestamptz
 
+  menuEntries      MenuEntry[]
   versions         ContentVersion[] @relation("ItemVersions")
   publishedVersion ContentVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id], onDelete: SetNull)
 
@@ -257,4 +260,52 @@ model MediaAsset {
   @@index([kind, createdAt])
   @@index([createdAt])
   @@map("media_asset")
+}
+
+// Categories and tags for projects (FR-PRM-02, 03, 08). Projects refer to them by id in their
+// content; "used by" is answered by a query, so merge and delete-with-replacement are exact.
+model Category {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@map("category")
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@map("tag")
+}
+
+enum MenuKind {
+  PRIMARY
+  FOOTER
+}
+
+// A menu entry points at a content item or an outside address (FR-PGM-06, FR-NAV-03, 04).
+model MenuEntry {
+  id        String   @id @default(uuid())
+  menu      MenuKind
+  label     String
+  /// Set for an entry that points at a page, service or project; null for an outside address.
+  contentId String?
+  /// Set for an outside address (secure addresses only); null for a content entry.
+  url       String?
+  position  Int
+  visible   Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  content ContentItem? @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@unique([menu, position])
+  @@index([contentId])
+  @@map("menu_entry")
 }

@@ -48,7 +48,7 @@ export async function resetDatabase(t: TestApp) {
   await t.refresh.settle(); // and so do refresh calls that are still retrying
   await t.media.jobs.settle(); // and file removals that are still running
   await t.prisma.$executeRawUnsafe(
-    `truncate "content_item", "content_version", "redirect", "site_setting", "media_asset" cascade`,
+    `truncate "content_item", "content_version", "redirect", "site_setting", "media_asset", "category", "tag", "menu_entry" cascade`,
   );
   await t.prisma.$transaction([
     t.prisma.auditEntry.deleteMany(),

@@ -32,7 +32,13 @@ export class ContentRepository {
 
   insert(
     db: Db,
-    data: { type: ContentType; title: string; slug: string; draft: Prisma.InputJsonValue },
+    data: {
+      type: ContentType;
+      title: string;
+      slug: string;
+      draft: Prisma.InputJsonValue;
+      system?: boolean;
+    },
   ) {
     return db.contentItem.create({ data, include: { publishedVersion: true } });
   }
@@ -63,20 +69,113 @@ export class ContentRepository {
     filter: {
       type?: ContentType | undefined;
       state?: ContentState | undefined;
+      q?: string | undefined;
+      categoryId?: string | undefined;
+      sort: "updated" | "title" | "published" | "order";
       limit: number;
       before?: Date | undefined;
     },
   ) {
+    const q = filter.q?.trim();
+    const orderBy: Prisma.ContentItemOrderByWithRelationInput[] =
+      filter.sort === "title"
+        ? [{ title: "asc" }, { id: "asc" }]
+        : filter.sort === "published"
+          ? [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }]
+          : filter.sort === "order"
+            ? [{ sortOrder: "asc" }, { title: "asc" }, { id: "asc" }]
+            : [{ updatedAt: "desc" }, { id: "asc" }];
     return db.contentItem.findMany({
       where: {
         ...(filter.type ? { type: filter.type } : {}),
         ...(filter.state ? { state: filter.state } : {}),
-        ...(filter.before ? { updatedAt: { lt: filter.before } } : {}),
+        ...(q ? { title: { contains: q, mode: "insensitive" as const } } : {}),
+        ...(filter.categoryId
+          ? { draft: { path: ["categoryIds"], array_contains: [filter.categoryId] } }
+          : {}),
+        // Paging by time only makes sense when newest-changed comes first.
+        ...(filter.before && filter.sort === "updated" ? { updatedAt: { lt: filter.before } } : {}),
       },
       include: { publishedVersion: true },
-      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      orderBy,
       take: filter.limit,
     });
+  }
+
+  // ----- order (FR-CNT-12) -----
+
+  /** Ids of the items that can be ordered (everything not in Trash), in the current order. */
+  async orderableIds(db: Db, type: ContentType): Promise<string[]> {
+    const rows = await db.contentItem.findMany({
+      where: { type, state: { not: "TRASH" } },
+      orderBy: [{ sortOrder: "asc" }, { title: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  async setSortOrders(db: Db, ids: string[]) {
+    for (const [index, id] of ids.entries()) {
+      await db.contentItem.update({ where: { id }, data: { sortOrder: index } });
+    }
+  }
+
+  // ----- the locked Home page -----
+
+  findSystem(db: Db, slug: string) {
+    return db.contentItem.findFirst({
+      where: { type: "PAGE", slug, system: true },
+      include: { publishedVersion: true },
+    });
+  }
+
+  // ----- references from content (FR-SVM-05, FR-PRM-08, FR-PGM-07) -----
+
+  /** How many of these ids exist as items of the type (not in Trash). */
+  async existingContentIds(db: Db, type: ContentType, ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await db.contentItem.findMany({
+      where: { type, id: { in: ids }, state: { not: "TRASH" } },
+      select: { id: true },
+    });
+    return new Set(rows.map((r) => r.id));
+  }
+
+  async existingTaxonomyIds(db: Db, kind: "category" | "tag", ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows =
+      kind === "category"
+        ? await db.category.findMany({ where: { id: { in: ids } }, select: { id: true } })
+        : await db.tag.findMany({ where: { id: { in: ids } }, select: { id: true } });
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /** Projects whose working copy or live copy lists this category or tag. `id` is a validated UUID. */
+  findProjectsUsing(db: Db, field: "categoryIds" | "tagIds", id: string) {
+    const key = field;
+    return db.$queryRaw<{ id: string; title: string; state: string }[]>`
+      SELECT DISTINCT i.id, i.title, i.state::text AS state
+      FROM content_item i
+      LEFT JOIN content_version v ON v.id = i."publishedVersionId"
+      WHERE i.type::text = 'PROJECT' AND i.state::text <> 'TRASH'
+        AND ((i.draft -> ${key}) @> to_jsonb(${id}::text) OR (v.content -> ${key}) @> to_jsonb(${id}::text))
+      ORDER BY i.title`;
+  }
+
+  /** Other items (not in Trash) whose working copy or live copy mentions this id (FR-SVM-05). */
+  findMentioning(db: Db, id: string) {
+    const pattern = `%${id}%`;
+    return db.$queryRaw<{ id: string; type: string; title: string; state: string }[]>`
+      SELECT DISTINCT i.id, i.type::text AS type, i.title, i.state::text AS state
+      FROM content_item i
+      LEFT JOIN content_version v ON v.id = i."publishedVersionId"
+      WHERE i.id <> ${id} AND i.state::text <> 'TRASH'
+        AND (i.draft::text ILIKE ${pattern} OR v.content::text ILIKE ${pattern})
+      ORDER BY i.title`;
+  }
+
+  updateVersionContent(db: Db, versionId: string, content: Prisma.InputJsonValue) {
+    return db.contentVersion.update({ where: { id: versionId }, data: { content } });
   }
 
   // ----- versions -----
