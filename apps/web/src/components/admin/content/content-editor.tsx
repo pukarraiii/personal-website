@@ -24,6 +24,8 @@ export interface FieldsProps {
   content: Record<string, unknown>;
   onChange: (next: Record<string, unknown>) => void;
   errors: Record<string, string[]>;
+  /** Saves at once with this content (for a change that must not wait, such as withdrawing permission). */
+  saveNow: (next: Record<string, unknown>) => Promise<void>;
 }
 
 type Save = "saved" | "unsaved" | "saving" | "failed";
@@ -73,10 +75,16 @@ export function ContentEditor({ initial }: { initial: ContentItem }) {
 
   /** Sends the working copy. `auto` saves make no version; an explicit save does (FR-CNT-06, 08). */
   const flush = useCallback(
-    async (auto: boolean, overrideRevision?: number): Promise<ContentItem | null> => {
+    async (
+      auto: boolean,
+      overrideRevision?: number,
+      contentOverride?: Record<string, unknown>,
+    ): Promise<ContentItem | null> => {
       if (inFlight.current) return null;
       clearTimers();
-      const current = live.current;
+      const current = contentOverride
+        ? { ...live.current, content: contentOverride }
+        : live.current;
       const cleanTitle = current.title.trim();
       if (
         !cleanTitle ||
@@ -108,6 +116,7 @@ export function ContentEditor({ initial }: { initial: ContentItem }) {
             ? "saved"
             : "unsaved",
         );
+        if (contentOverride) setSave("saved");
         setSavedAt({ time: formatDateTime(stamp()), auto });
         setMessage(null);
         return result.data;
@@ -260,6 +269,14 @@ export function ContentEditor({ initial }: { initial: ContentItem }) {
           touched();
         },
         errors: fieldErrors,
+        saveNow: async (next) => {
+          setContent(next);
+          const was = live.current.item.state;
+          const savedItem = await flush(false, undefined, next);
+          if (savedItem && was === "PUBLISHED" && savedItem.state !== "PUBLISHED") {
+            setMessage({ tone: "success", text: m.unpublishedByChange });
+          }
+        },
       })}
 
       <div aria-live="polite" className="tp-stack">

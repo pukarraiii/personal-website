@@ -23,6 +23,8 @@ describe("NavLinks", () => {
     const links = screen.getAllByRole("link").map((link) => link.textContent);
     expect(links).toEqual([
       m.overview,
+      m.services,
+      m.testimonials,
       m.pages,
       m.mediaLibrary,
       m.generalSettings,

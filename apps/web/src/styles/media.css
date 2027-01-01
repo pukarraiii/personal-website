@@ -190,3 +190,24 @@ button.tp-media-card:disabled {
 .tp-rt-view > * + * {
   margin-top: 0.75em;
 }
+
+.tp-repeat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tp-repeat__item {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tp-textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 12px 14px;
+  font: inherit;
+  resize: vertical;
+}

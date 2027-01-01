@@ -96,13 +96,16 @@ Proof is in `apps/api/test/content-lifecycle.test.ts` unless stated. Rows marked
 ## Not covered yet
 
 Every other module (content, media, enquiries, privacy, analytics, backup) starts at **Open**; rows are added as each phase begins.
-| FR-SVM-01 create, edit, duplicate, publish, unpublish, delete services | Must | T | Partly | API verified incl. duplicate; editor: PR C |
-| FR-SVM-03 price and currency, NPR default | Must | T | Partly | Field rules verified (`content-fields.test.ts`: greater than zero, three-letter code); editor: PR C |
+| FR-SVM-01 create, edit, duplicate, publish, unpublish, delete services | Must | T | Verified | API, and the service list and editor (`services-testimonials.spec.ts`: create, refused publish naming the fields, publish, reload keeps everything; duplicate and Trash from the shared frame) |
+| FR-SVM-03 price and currency, NPR default | Must | T | Verified | `content-fields.test.tsx`: an empty amount means no price (“Contact for quote”, AC-SVC-1 in e2e), zero or a bad code is not stored and says why; a second currency is optional and never converted |
 | FR-SVM-05 warn before deleting what others refer to | Should | T | Partly | `GET /content/:id/mentions` verified; the warning dialog: PR B/C |
 | FR-PRM-02, 03, 08 categories and tags: create, merge, delete with replacement | Must/Should | T | Verified (API) | `taxonomy-menus.test.ts`: merge moves draft and live copies without duplicates; delete refused until replaced or confirmed; screen: PR D |
 | FR-PRM-06, FR-PRJ-09 client permission starts as no; name hidden without it | Must | T | Verified (API) | "leaves the client's name off public pages unless permission is recorded" |
-| FR-TSM-02..04, FR-TST-04, FR-TST-07 permission, its date, withdrawal, photograph | Must | T | Verified (API) | `content-types.test.ts` "testimonials and permission": publish blocked, future date refused, withdrawal unpublishes at once and cancels a schedule, private note and unpermitted photo never public |
+| FR-TSM-02..04, FR-TST-04, FR-TST-07 permission, its date, withdrawal, photograph | Must | T | Verified | API, and the editor: permission, date (not in the future), private note, photograph permission; publishing is refused without them; "Record withdrawal" asks first, then unpublishes at once (AC-TSM-1 in e2e) |
 | FR-TSM-05, FR-TST-05 no ratings, no generated testimonial text | Must | I | Verified | Schemas are strict: a `rating` field is refused (`content-fields.test.ts`) |
 | FR-HOM-10 Home page cannot be deleted or unpublished | Must | T | Verified (API) | "the locked Home page" |
 | FR-PGM-06, 07, FR-NAV-03, 04 menus and their warnings | Must/Should | T | Verified (API) | "menus": order, 30-character labels, one target, hidden when the target is unpublished, Owner warned; editor: PR E |
 | AC-PFM-1, AC-ABT-2 experience dates | Must | T | Verified (fields) | "an experience entry's end cannot be before its start"; editor: PR E |
+| FR-SVM-02 display order, featured | Must | T | Partly | Order buttons in the list and the Featured flag in the service editor; the Home page featured list: PR E |
+| FR-SVM-04 audience tags, related projects and testimonials | Should | D | Verified | Service editor: audience checkboxes, related pickers (`content-fields.test.tsx`, e2e "links a related project") |
+| FR-TSM-05 no function that writes testimonial text | Must | I | Verified | Editors have no rating, suggestion or generation control (`content-fields.test.tsx`) |
