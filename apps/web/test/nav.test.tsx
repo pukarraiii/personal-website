@@ -21,7 +21,13 @@ describe("NavLinks", () => {
     pathname = "/admin/settings";
     render(<NavLinks />);
     const links = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(links).toEqual([m.overview, m.generalSettings, m.accountSettings, m.auditLog]);
+    expect(links).toEqual([
+      m.overview,
+      m.mediaLibrary,
+      m.generalSettings,
+      m.accountSettings,
+      m.auditLog,
+    ]);
     expect(screen.getByRole("link", { name: m.generalSettings })).toHaveAttribute(
       "aria-current",
       "page",

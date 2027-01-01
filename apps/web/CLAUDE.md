@@ -2,6 +2,10 @@
 
 Applies to everything under `apps/web`. Read the root [CLAUDE.md](../../CLAUDE.md) first. References: [product & brand](../../docs/product.md), [requirements](../../docs/requirements.md), [quality & accessibility](../../docs/quality-and-security.md), [architecture](../../docs/architecture.md).
 
+## Media library (Phase 3)
+
+`/admin/media` (list, upload, search, storage meter) and `/admin/media/[id]` (details, where used, Replace file, Delete with a confirmation naming the item) in `components/admin/media/`. `MediaPicker` and `MediaField` are the reusable way to choose a picture (General Settings now, content editors in Phase 4): pictures without alternative text are shown but cannot be chosen. Refusal messages come from the API (`refusalText`), which owns the rules. Images load straight from the storage provider with `<img>`; the list shows the smallest size. No design exists for these screens yet, so they reuse the existing Admin components and tokens (`styles/media.css`); design input requested from the Owner.
+
 ## Role
 
 Renders the **Public Website** (server-prepared, fast, indexable) and the **Administration Dashboard**. It holds **no business rules** and **never connects to the database**; every read and write that matters goes through the API. Validation here is for user experience; the API is the authority.

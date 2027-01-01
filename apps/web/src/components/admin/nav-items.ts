@@ -13,9 +13,10 @@ export interface NavGroup {
 }
 
 // Only pages that exist are listed (no placeholders for later modules). Each phase adds its own
-// entries: Content, Media library and Enquiries arrive with Phases 3, 4 and 6.
+// entries: Content items and Enquiries arrive with Phases 4 and 6.
 export const NAV_GROUPS: NavGroup[] = [
   { heading: null, items: [{ href: "/admin", label: m.overview }] },
+  { heading: m.contentGroup, items: [{ href: "/admin/media", label: m.mediaLibrary }] },
   {
     heading: m.settingsGroup,
     items: [

@@ -31,6 +31,8 @@ export const API_ENV = {
   SMTP_HOST: "127.0.0.1",
   SMTP_PORT: "1025",
   AUTH_RATE_LIMIT_PER_MINUTE: "5000",
+  MEDIA_RATE_LIMIT_PER_MINUTE: "5000",
+  MEDIA_LOCAL_DIR: path.join(REPO_ROOT, "apps/api/.uploads-e2e"),
   RESET_REQUEST_LIMIT: "5000",
   OWNER_NAME: OWNER.name,
   OWNER_EMAIL: OWNER.email,
