@@ -10,6 +10,7 @@ import {
   signedInOwner,
   type TestApp,
 } from "./helpers.js";
+import { SERVICE_FIELDS } from "./content-fixtures.js";
 
 const ADMIN = "/api/v1/admin/content";
 const PUBLIC = "/api/v1/public";
@@ -38,7 +39,12 @@ async function ownerAgent(): Promise<Owner> {
 }
 
 async function create(a: Owner, body: Record<string, unknown> = {}) {
-  const res = await a.post(ADMIN).send({ type: "SERVICE", title: "Brand Design", ...body });
+  const res = await a.post(ADMIN).send({
+    type: "SERVICE",
+    content: body["type"] === "SERVICE" || body["type"] === undefined ? SERVICE_FIELDS : {},
+    title: "Brand Design",
+    ...body,
+  });
   expect(res.status).toBe(201);
   return res.body as { id: string; revision: number; slug: string; state: string };
 }
@@ -104,21 +110,29 @@ describe("creating items (FR-PGM-08, DR-01)", () => {
   it("refuses a slug already taken in that type, and a reserved page address", async () => {
     const a = await ownerAgent();
     await create(a, { slug: "web" });
-    const taken = await a.post(ADMIN).send({ type: "SERVICE", title: "Other", slug: "web" });
+    const taken = await a
+      .post(ADMIN)
+      .send({ type: "SERVICE", content: SERVICE_FIELDS, title: "Other", slug: "web" });
     expect(taken.status).toBe(409);
     expect(taken.body.error.code).toBe("slug_taken");
 
     const reserved = await a.post(ADMIN).send({ type: "PAGE", title: "Admin", slug: "admin" });
     expect(reserved.status).toBe(422);
     expect(reserved.body.error.code).toBe("slug_reserved");
-    expect((await a.post(ADMIN).send({ type: "SERVICE", title: "x", slug: "admin" })).status).toBe(
-      201,
-    );
+    expect(
+      (
+        await a
+          .post(ADMIN)
+          .send({ type: "SERVICE", content: SERVICE_FIELDS, title: "x", slug: "admin" })
+      ).status,
+    ).toBe(201);
   });
 
   it("validates strictly and names the field", async () => {
     const a = await ownerAgent();
-    const bad = await a.post(ADMIN).send({ type: "SERVICE", title: "", state: "PUBLISHED" });
+    const bad = await a
+      .post(ADMIN)
+      .send({ type: "SERVICE", content: SERVICE_FIELDS, title: "", state: "PUBLISHED" });
     expect(bad.status).toBe(400);
     expect(bad.body.error.code).toBe("invalid_request");
     expect((await a.post(ADMIN).send({ type: "NOPE", title: "x" })).status).toBe(400);
@@ -130,7 +144,7 @@ describe("creating items (FR-PGM-08, DR-01)", () => {
 describe("publishing and what visitors see (FR-CNT-01, 02, BR-01)", () => {
   it("shows nothing before publication and the live copy after", async () => {
     const a = await ownerAgent();
-    const item = await create(a, { content: { summary: "First" } });
+    const item = await create(a, { content: { ...SERVICE_FIELDS, shortDescription: "First" } });
     expect((await agent(t).get(`${PUBLIC}/content/service/${item.slug}`)).status).toBe(404);
     expect((await agent(t).get(`${PUBLIC}/content/service`)).body.items).toHaveLength(0);
 
@@ -141,19 +155,24 @@ describe("publishing and what visitors see (FR-CNT-01, 02, BR-01)", () => {
 
     const live = await agent(t).get(`${PUBLIC}/content/service/${item.slug}`);
     expect(live.status).toBe(200);
-    expect(live.body).toMatchObject({ title: "Brand Design", content: { summary: "First" } });
+    expect(live.body).toMatchObject({
+      title: "Brand Design",
+      content: { ...SERVICE_FIELDS, shortDescription: "First" },
+    });
     expect(JSON.stringify(live.body)).not.toMatch(/revision|draft|state/i);
     expect((await agent(t).get(`${PUBLIC}/content/service`)).body.items).toHaveLength(1);
   });
 
   it("keeps showing the old text while a published item is edited, until it is published again", async () => {
     const a = await ownerAgent();
-    const item = await create(a, { content: { summary: "Old" } });
+    const item = await create(a, { content: { ...SERVICE_FIELDS, shortDescription: "Old" } });
     const v1 = await act(a, item.id, "publish", { revision: item.revision });
 
-    const edited = await a
-      .patch(`${ADMIN}/${item.id}`)
-      .send({ revision: v1.body.revision, title: "New title", content: { summary: "New" } });
+    const edited = await a.patch(`${ADMIN}/${item.id}`).send({
+      revision: v1.body.revision,
+      title: "New title",
+      content: { ...SERVICE_FIELDS, shortDescription: "New" },
+    });
     expect(edited.body).toMatchObject({
       state: "PUBLISHED",
       hasDraftChanges: true,
@@ -161,12 +180,18 @@ describe("publishing and what visitors see (FR-CNT-01, 02, BR-01)", () => {
     });
 
     const seen = await agent(t).get(`${PUBLIC}/content/service/${item.slug}`);
-    expect(seen.body).toMatchObject({ title: "Brand Design", content: { summary: "Old" } });
+    expect(seen.body).toMatchObject({
+      title: "Brand Design",
+      content: { ...SERVICE_FIELDS, shortDescription: "Old" },
+    });
 
     const again = await act(a, item.id, "publish", { revision: edited.body.revision });
     expect(again.body.hasDraftChanges).toBe(false);
     const after = await agent(t).get(`${PUBLIC}/content/service/${item.slug}`);
-    expect(after.body).toMatchObject({ title: "New title", content: { summary: "New" } });
+    expect(after.body).toMatchObject({
+      title: "New title",
+      content: { ...SERVICE_FIELDS, shortDescription: "New" },
+    });
   });
 
   it("refuses to publish an item that is not complete, and says which field (FR-CNT-10)", async () => {
@@ -182,10 +207,12 @@ describe("publishing and what visitors see (FR-CNT-01, 02, BR-01)", () => {
 
   it("previews the working copy for a signed-in owner only (FR-CNT-03)", async () => {
     const a = await ownerAgent();
-    const item = await create(a, { content: { summary: "Secret draft" } });
+    const item = await create(a, {
+      content: { ...SERVICE_FIELDS, shortDescription: "Secret draft" },
+    });
     const preview = await a.get(`${ADMIN}/${item.id}/preview`);
     expect(preview.status).toBe(200);
-    expect(preview.body.content).toEqual({ summary: "Secret draft" });
+    expect(preview.body.content).toEqual({ ...SERVICE_FIELDS, shortDescription: "Secret draft" });
     expect((await agent(t).get(`${ADMIN}/${item.id}/preview`)).status).toBe(401);
   });
 });
@@ -337,14 +364,18 @@ describe("versions (FR-CNT-06, 07, 08)", () => {
 
   it("restores an earlier version into the working copy only, leaving the live copy alone (UC-05)", async () => {
     const a = await ownerAgent();
-    const item = await create(a, { content: { summary: "v-live" } });
+    const item = await create(a, { content: { ...SERVICE_FIELDS, shortDescription: "v-live" } });
     const live = await act(a, item.id, "publish", { revision: item.revision });
-    const second = await a
-      .patch(`${ADMIN}/${item.id}`)
-      .send({ revision: live.body.revision, title: "Second", content: { summary: "v2" } });
-    const third = await a
-      .patch(`${ADMIN}/${item.id}`)
-      .send({ revision: second.body.revision, title: "Third", content: { summary: "v3" } });
+    const second = await a.patch(`${ADMIN}/${item.id}`).send({
+      revision: live.body.revision,
+      title: "Second",
+      content: { ...SERVICE_FIELDS, shortDescription: "v2" },
+    });
+    const third = await a.patch(`${ADMIN}/${item.id}`).send({
+      revision: second.body.revision,
+      title: "Third",
+      content: { ...SERVICE_FIELDS, shortDescription: "v3" },
+    });
 
     const before = (await a.get(`${ADMIN}/${item.id}/versions`)).body.versions;
     const target = before.find((v: { title: string }) => v.title === "Second");
@@ -354,14 +385,17 @@ describe("versions (FR-CNT-06, 07, 08)", () => {
     expect(restored.status).toBe(200);
     expect(restored.body).toMatchObject({
       title: "Second",
-      content: { summary: "v2" },
+      content: { ...SERVICE_FIELDS, shortDescription: "v2" },
       state: "PUBLISHED",
     });
     expect(restored.body.revision).toBe(third.body.revision + 1);
     expect(restored.body.slug).toBe("brand-design");
 
     const seen = await agent(t).get(`${PUBLIC}/content/service/${item.slug}`);
-    expect(seen.body).toMatchObject({ title: "Brand Design", content: { summary: "v-live" } });
+    expect(seen.body).toMatchObject({
+      title: "Brand Design",
+      content: { ...SERVICE_FIELDS, shortDescription: "v-live" },
+    });
 
     const after = (await a.get(`${ADMIN}/${item.id}/versions`)).body.versions;
     expect(after[0].reason).toBe("restore");

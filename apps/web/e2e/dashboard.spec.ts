@@ -28,6 +28,12 @@ async function api(page: Page, path: string, body: object) {
   return (await res.json()) as { id: string; revision: number };
 }
 
+/** A one-paragraph rich-text document, enough to satisfy the publish rules. */
+const TEXT = (text: string) => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+});
+
 test.describe("navigation", () => {
   test("lists the pages that exist and marks the current one", async ({ page }) => {
     await page.goto("/admin");
@@ -90,9 +96,17 @@ test.describe("overview", () => {
     await expect(page.getByText("Nothing needs your attention.")).toBeVisible();
 
     await api(page, "/admin/content", { type: "SERVICE", title: "A draft" });
-    const live = await api(page, "/admin/content", { type: "SERVICE", title: "A live one" });
+    const live = await api(page, "/admin/content", {
+      type: "SERVICE",
+      title: "A live one",
+      content: { shortDescription: "Short", description: TEXT("Full") },
+    });
     await api(page, `/admin/content/${live.id}/publish`, { revision: live.revision });
-    const later = await api(page, "/admin/content", { type: "PROJECT", title: "Launch day" });
+    const later = await api(page, "/admin/content", {
+      type: "PAGE",
+      title: "Launch day",
+      content: { body: TEXT("Launching") },
+    });
     await api(page, `/admin/content/${later.id}/schedule`, {
       revision: later.revision,
       scheduledFor: "2031-06-15T08:00:00.000Z",
@@ -103,7 +117,7 @@ test.describe("overview", () => {
     await expect(counts.getByRole("row", { name: /Scheduled\s+1/ })).toBeVisible();
     await expect(counts.getByRole("row", { name: /Published\s+1/ })).toBeVisible();
     const item = page.getByRole("listitem").filter({ hasText: "Launch day" });
-    await expect(item).toContainText("(Project)");
+    await expect(item).toContainText("(Page)");
     await expect(item).toContainText("15 Jun 2031, 13:45"); // site time zone, not UTC
   });
 

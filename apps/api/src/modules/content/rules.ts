@@ -11,6 +11,8 @@ export interface PublishCandidate {
   title: string;
   slug: string;
   content: unknown;
+  /** The locked Home page keeps its reserved address. */
+  system?: boolean;
 }
 
 /**
@@ -30,13 +32,14 @@ export function publishProblems(
   };
   if (!item.title.trim()) add("title", "required");
   if (!slugSchema.safeParse(item.slug).success) add("slug", "invalid");
-  else if (isReservedSlug(item.type, item.slug)) add("slug", "reserved");
+  else if (!item.system && isReservedSlug(item.type, item.slug)) add("slug", "reserved");
   // FR-MED-07, FR-CNT-10: every library item used must exist, and a picture needs alternative text
   // (or to be marked decorative) before it can be shown to visitors. The field is the path inside
   // the content, e.g. "content.image".
   for (const ref of findMediaRefs(item.content)) {
     const found = media.get(ref.id);
-    const where = ref.path.replace(/\.?mediaId$/, "");
+    // A picture inside rich text is reported against its field ("content.description").
+    const where = (ref.path.split(".content[")[0] ?? "").replace(/\.?mediaId$/, "");
     const field = where ? `content.${where}` : "content";
     if (!found) add(field, "media_missing");
     else if (!found.ready) add(field, "media_alt_missing");

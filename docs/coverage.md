@@ -53,10 +53,10 @@ Proof is in `apps/api/test/content-lifecycle.test.ts` unless stated. Rows marked
 | FR-CNT-06 last 20 versions with author and time | Should | T | Verified | "keeps the last 20 and never drops the live one", "keeps a version on save and publish" |
 | FR-CNT-07 view and restore a version as a new draft | Should | T | Verified (API) | "restores an earlier version into the working copy only (UC-05)"; the browser test comes with the editors |
 | FR-CNT-08 autosave at most 30 s apart | Should | T | Partly | The API takes autosaves without making versions; the 30-second timer is in the editor (Phase 4) |
-| FR-CNT-09 editor with safe markup | Must | T | **Open** | Editor and sanitising: Phase 4 |
-| FR-CNT-10 publishing blocked when required fields are missing | Must | T | Partly | Shared rules verified ("refuses to publish an item that is not complete"); each type's own fields, alt text and warnings: Phase 4 |
+| FR-CNT-09 editor with safe markup | Must | T | Partly | API side verified: rich text is stored as structured JSON and rebuilt from an allowlist on every save (`richtext.test.ts`: script nodes, `javascript:` and `data:` links, unknown marks, image nodes with bad ids, nesting and size limits; `content-types.test.ts` "rebuilds rich text on the way in"). The editor itself: Phase 4 PR B |
+| FR-CNT-10 publishing blocked when required fields are missing | Must | T | Verified (API) | Each type names its missing fields (`content-fields.test.ts`, `content-types.test.ts` "what each type needs"), plus picture alternative text and references that no longer exist. The warnings panel in the editor: PR B |
 | FR-CNT-11 delete moves to Trash, 30 days | Must | T | Verified | Trash and restore (`content-lifecycle.test.ts`); removal after 30 days with its versions and audit entry (`content-jobs.test.ts` "Trash removal after 30 days") |
-| FR-CNT-12 lists with search, filter, sort, reorder | Must | D | **Open** | Phase 4 |
+| FR-CNT-12 lists with search, filter, sort, reorder | Must | D | Partly | API verified (`content-types.test.ts` "lists": title search, state, category, sort, reorder refusing an out-of-date list). The screens: PR B |
 | FR-CNT-13 two editors cannot overwrite each other | Should | T | Verified | "two editors" (stale save and simultaneous saves) |
 | FR-CNT-14 publish, unpublish, delete, restore audited | Must | T | Verified | "records publish, unpublish, trash and restore"; written in the same transaction |
 | FR-PGM-08 slug proposed, editable, unique | Must | T | Verified | "creating items" |
@@ -96,3 +96,13 @@ Proof is in `apps/api/test/content-lifecycle.test.ts` unless stated. Rows marked
 ## Not covered yet
 
 Every other module (content, media, enquiries, privacy, analytics, backup) starts at **Open**; rows are added as each phase begins.
+| FR-SVM-01 create, edit, duplicate, publish, unpublish, delete services | Must | T | Partly | API verified incl. duplicate; editor: PR C |
+| FR-SVM-03 price and currency, NPR default | Must | T | Partly | Field rules verified (`content-fields.test.ts`: greater than zero, three-letter code); editor: PR C |
+| FR-SVM-05 warn before deleting what others refer to | Should | T | Partly | `GET /content/:id/mentions` verified; the warning dialog: PR B/C |
+| FR-PRM-02, 03, 08 categories and tags: create, merge, delete with replacement | Must/Should | T | Verified (API) | `taxonomy-menus.test.ts`: merge moves draft and live copies without duplicates; delete refused until replaced or confirmed; screen: PR D |
+| FR-PRM-06, FR-PRJ-09 client permission starts as no; name hidden without it | Must | T | Verified (API) | "leaves the client's name off public pages unless permission is recorded" |
+| FR-TSM-02..04, FR-TST-04, FR-TST-07 permission, its date, withdrawal, photograph | Must | T | Verified (API) | `content-types.test.ts` "testimonials and permission": publish blocked, future date refused, withdrawal unpublishes at once and cancels a schedule, private note and unpermitted photo never public |
+| FR-TSM-05, FR-TST-05 no ratings, no generated testimonial text | Must | I | Verified | Schemas are strict: a `rating` field is refused (`content-fields.test.ts`) |
+| FR-HOM-10 Home page cannot be deleted or unpublished | Must | T | Verified (API) | "the locked Home page" |
+| FR-PGM-06, 07, FR-NAV-03, 04 menus and their warnings | Must/Should | T | Verified (API) | "menus": order, 30-character labels, one target, hidden when the target is unpublished, Owner warned; editor: PR E |
+| AC-PFM-1, AC-ABT-2 experience dates | Must | T | Verified (fields) | "an experience entry's end cannot be before its start"; editor: PR E |

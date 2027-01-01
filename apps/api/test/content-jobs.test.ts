@@ -9,6 +9,7 @@ import {
   signedInOwner,
   type TestApp,
 } from "./helpers.js";
+import { SERVICE_FIELDS } from "./content-fixtures.js";
 
 const ADMIN = "/api/v1/admin/content";
 const PUBLIC = "/api/v1/public";
@@ -37,7 +38,9 @@ async function ownerAgent(): Promise<Owner> {
   return (await signedInOwner(t)).agent;
 }
 async function createScheduled(a: Owner, when: string, body: Record<string, unknown> = {}) {
-  const made = await a.post(ADMIN).send({ type: "SERVICE", title: "Timed", ...body });
+  const made = await a
+    .post(ADMIN)
+    .send({ type: "SERVICE", content: SERVICE_FIELDS, title: "Timed", ...body });
   const res = await a
     .post(`${ADMIN}/${made.body.id}/schedule`)
     .send({ revision: made.body.revision, scheduledFor: when });
@@ -74,15 +77,15 @@ describe("scheduled publication (FR-CNT-04)", () => {
   it("publishes the latest text, including changes made after it was scheduled", async () => {
     const a = await ownerAgent();
     const item = await createScheduled(a, "2026-12-30T11:00:00.000Z", {
-      content: { summary: "Early" },
+      content: { ...SERVICE_FIELDS, shortDescription: "Early" },
     });
     await a
       .patch(`${ADMIN}/${item.id}`)
-      .send({ revision: item.revision, content: { summary: "Late" } });
+      .send({ revision: item.revision, content: { ...SERVICE_FIELDS, shortDescription: "Late" } });
     clock.set(new Date("2026-12-30T11:00:00.000Z"));
     await t.scheduler.runOnce();
     const live = await agent(t).get(`${PUBLIC}/content/service/${item.slug}`);
-    expect(live.body.content).toEqual({ summary: "Late" });
+    expect(live.body.content).toEqual({ ...SERVICE_FIELDS, shortDescription: "Late" });
   });
 
   it("publishes once even when two runs overlap", async () => {
@@ -141,7 +144,9 @@ describe("scheduled publication (FR-CNT-04)", () => {
 describe("Trash removal after 30 days (FR-CNT-11, BR-05)", () => {
   it("keeps an item for 30 days, then removes it for good and frees its address", async () => {
     const a = await ownerAgent();
-    const made = await a.post(ADMIN).send({ type: "SERVICE", title: "Old news" });
+    const made = await a
+      .post(ADMIN)
+      .send({ type: "SERVICE", content: SERVICE_FIELDS, title: "Old news" });
     await a.post(`${ADMIN}/${made.body.id}/trash`).send({ revision: made.body.revision });
 
     clock.set(new Date(clock.now().getTime() + 29 * DAY));
@@ -153,7 +158,9 @@ describe("Trash removal after 30 days (FR-CNT-11, BR-05)", () => {
     expect(await t.prisma.contentItem.count()).toBe(0);
     expect((await a.get(`${ADMIN}/${made.body.id}`)).status).toBe(404);
 
-    const again = await a.post(ADMIN).send({ type: "SERVICE", title: "Old news" });
+    const again = await a
+      .post(ADMIN)
+      .send({ type: "SERVICE", content: SERVICE_FIELDS, title: "Old news" });
     expect(again.body.slug).toBe("old-news");
 
     const entry = await t.prisma.auditEntry.findFirst({
@@ -164,9 +171,13 @@ describe("Trash removal after 30 days (FR-CNT-11, BR-05)", () => {
 
   it("removes the item's versions with it, and never touches items outside Trash", async () => {
     const a = await ownerAgent();
-    const live = await a.post(ADMIN).send({ type: "SERVICE", title: "Live" });
+    const live = await a
+      .post(ADMIN)
+      .send({ type: "SERVICE", content: SERVICE_FIELDS, title: "Live" });
     await a.post(`${ADMIN}/${live.body.id}/publish`).send({ revision: live.body.revision });
-    const gone = await a.post(ADMIN).send({ type: "SERVICE", title: "Gone" });
+    const gone = await a
+      .post(ADMIN)
+      .send({ type: "SERVICE", content: SERVICE_FIELDS, title: "Gone" });
     const published = await a
       .post(`${ADMIN}/${gone.body.id}/publish`)
       .send({ revision: gone.body.revision });

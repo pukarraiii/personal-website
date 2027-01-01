@@ -22,6 +22,10 @@ Source: SRS chapter 10 (logical model, not a database design). The Prisma schema
 | Audit entry | Record of an action | actor, action, object, time, outcome | Yes |
 | Site setting | Configuration value | key, value, changed by, time | Possible |
 
+### Content fields, taxonomy and menus (Phase 4)
+
+Each content type keeps its fields in `content_item.draft` (and the live copy in `content_version.content`); the shapes and limits are in `packages/shared/src/fields/`. Rich text is stored as a small structured document (paragraphs, headings 2 and 3, lists, quotations, bold, italic, links to secure or site addresses, and pictures as `{ "mediaId" }`), never as HTML, and is rebuilt from an allowlist on every save. `content_item.system` marks the locked Home page (slug `home`, created on first start). `category` and `tag` hold project classifications; projects refer to them by id in `categoryIds` and `tagIds`, and merge or delete rewrites both copies in one transaction. `menu_entry` holds the primary and footer menus: exactly one target (a content item or an address), a label of up to 30 characters, a position that is unique within its menu, and a visibility flag. Public output removes private facts (testimonial permission note, an unpermitted photograph, a client name without permission).
+
 ### Media asset (Phase 3)
 
 `media_asset`: one row per library item. `files` is a list of the stored files (key, public address, role original or variant, type, width, bytes). Files are stored under `media/{id}/g{generation}/…`; "Replace file" raises the generation, so the address changes and old copies in browsers and caches are never mixed with new ones. `bytes` is the sum of all stored files and drives the storage meter. Content and settings refer to an item as `{ "mediaId": "<uuid>" }`; that shape is defined once in `packages/shared/src/media.ts` (`findMediaRefs`) and is how "where is this used" is answered. Nothing from inside an uploaded file (EXIF, location, camera, author) is kept.

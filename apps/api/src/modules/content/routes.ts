@@ -3,6 +3,7 @@ import {
   contentTypeSchema,
   createContentSchema,
   listContentQuerySchema,
+  reorderContentSchema,
   revisionSchema,
   scheduleContentSchema,
   updateContentSchema,
@@ -40,6 +41,17 @@ export function contentAdminRouter(service: ContentService) {
     res.json({ items: await service.list(query) });
   });
 
+  // FR-CNT-12: the Owner's order for a type (featured lists, menus of services and projects).
+  router.post("/reorder", async (req, res) => {
+    const { type, ids } = parse(reorderContentSchema, req.body);
+    await service.reorder(actorOf(req, res), type, ids);
+    res.status(204).end();
+  });
+
+  router.get("/home", async (_req, res) => {
+    res.json(await service.ensureHome());
+  });
+
   router.get("/slug-proposal", async (req, res) => {
     const query = parse(proposalQuery, req.query);
     res.json({ slug: await service.proposeUniqueSlug(query.type, query.title) });
@@ -71,6 +83,17 @@ export function contentAdminRouter(service: ContentService) {
     const { id } = parse(idParams, req.params);
     const { revision } = parse(revisionSchema, req.body);
     res.json(await service.publish(actorOf(req, res), id, revision));
+  });
+
+  router.post("/:id/duplicate", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    res.status(201).json(await service.duplicate(actorOf(req, res), id));
+  });
+
+  // FR-SVM-05: what else refers to this item, shown before it is deleted.
+  router.get("/:id/mentions", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    res.json({ items: await service.mentionedBy(id) });
   });
 
   router.post("/:id/schedule", async (req, res) => {

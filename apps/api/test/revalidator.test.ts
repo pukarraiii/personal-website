@@ -11,6 +11,7 @@ import {
   TEST_DATABASE_URL,
   WEB_ORIGIN,
 } from "./helpers.js";
+import { SERVICE_FIELDS } from "./content-fixtures.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -88,7 +89,7 @@ describe("a publish never depends on the web app (FR-ERR-03, NFR-PER-07)", () =>
       const { agent: a } = await signedInOwner(t);
       const made = await a
         .post("/api/v1/admin/content")
-        .send({ type: "SERVICE", title: "Refresh me" });
+        .send({ type: "SERVICE", content: SERVICE_FIELDS, title: "Refresh me" });
       const published = await a
         .post(`/api/v1/admin/content/${made.body.id}/publish`)
         .send({ revision: made.body.revision });

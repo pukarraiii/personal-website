@@ -17,6 +17,8 @@ import {
   type Revalidator,
 } from "./integrations/revalidator/revalidator.js";
 import { ContentRepository, ContentService } from "./modules/content/index.js";
+import { MenuRepository, MenuService } from "./modules/menus/index.js";
+import { TaxonomyRepository, TaxonomyService } from "./modules/taxonomy/index.js";
 import { MemoryBlobStore, type BlobStore } from "./integrations/blob/blob-store.js";
 import { LocalBlobStore } from "./integrations/blob/local.js";
 import { VercelBlobStore } from "./integrations/blob/vercel.js";
@@ -95,6 +97,20 @@ export function compose(
     afterCommit: overrides.afterCommit ?? refresh.dispatch,
   });
   usage.push({ find: (id) => content.mediaUsage(id) }, { find: (id) => settings.mediaUsage(id) });
+  const taxonomy = new TaxonomyService({
+    repo: new TaxonomyRepository(prisma),
+    audit,
+    content: {
+      projectsUsing: (field, id) => content.projectsUsing(field, id),
+      rewriteTaxonomy: (tx, field, from, to) => content.rewriteTaxonomy(tx, field, from, to),
+      refresh: (tags) => content.refresh(tags),
+    },
+  });
+  const menus = new MenuService({
+    repo: new MenuRepository(prisma),
+    audit,
+    afterCommit: overrides.afterCommit ?? refresh.dispatch,
+  });
   const overview = new OverviewService({
     content,
     sources: [securityAlertSource(audit, clock), storageAlertSource(media, clock)],
@@ -109,6 +125,8 @@ export function compose(
     settings,
     overview,
     media,
+    taxonomy,
+    menus,
     mediaFiles: blob instanceof LocalBlobStore ? { directory: blob.directory } : undefined,
   });
   return {
@@ -122,6 +140,8 @@ export function compose(
     settings,
     overview,
     media,
+    taxonomy,
+    menus,
     blob,
     clock,
     refresh,

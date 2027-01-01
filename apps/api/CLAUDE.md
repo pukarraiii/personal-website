@@ -166,6 +166,14 @@ First run on a new machine: `pnpm install`, `pnpm db:up`, copy `apps/api/.env.ex
 
 `modules/insight/` answers `GET /api/v1/admin/overview` (FR-DSH-02, FR-DSH-05). Each part is included only when the role holds its permission: content counts and the next scheduled items need `content:manage`; alerts come from `AlertSource`s, each declaring the permission it needs (deny by default; a role with neither gets `{}`). An alert is a stable id plus facts (`severity`, `count`, `since`, `latestAt`), never prose and never personal detail: the web app turns them into words. The only source today is `securityAlertSource` (failed sign-ins, failed codes, locks and new-device sign-ins in the last `AUTH_POLICY.securityAlertWindowDays` days, counted from the audit log). Phases 3, 6 and 8 add storage, failed e-mail and failed backup by passing another source to `OverviewService` in `composition.ts`. `GET /api/v1/admin/account/me` also returns the session numbers the Dashboard needs (`session.idleSeconds`, `warnBeforeSeconds`, `refreshEverySeconds`, all from `AUTH_POLICY`), so the web app holds none.
 
+## Content types, taxonomy and menus (Phase 4)
+
+- **Fields live in `packages/shared/src/fields/`**, one strict schema per type (`draftFieldsSchemaFor`). The API parses the working copy on create and update (types and limits; a draft may be incomplete) and stores the cleaned result; `typeProblems` adds the required fields and cross-field rules at publish, and `referenceProblems` checks that categories, tags and related items still exist. To add a field: add it to the schema, to `typeProblems` if it is required, and to `publicFields` if visitors must not see it.
+- **Rich text is never trusted.** `sanitizeRichText` rebuilds every document from an allowlist; a change to it needs a new case in `richtext.test.ts` first.
+- **Testimonial permission**: a save that flips `permission` from true to false unpublishes (or unschedules) the item in the same transaction (FR-TSM-04).
+- **The Home page** is the `system` item with slug `home`; `ensureHome()` runs at start-up. It cannot be trashed, unpublished, duplicated or re-addressed.
+- **Taxonomy and menus** are their own modules (`modules/taxonomy`, `modules/menus`); taxonomy reaches into content only through the `ContentPort` given in `composition.ts`.
+
 ## Media module (Phase 3)
 
 `modules/media/` is the library: upload, check, clean, resize, store, find, replace, delete, track use. Rules that must not be weakened:

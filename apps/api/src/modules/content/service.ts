@@ -1,7 +1,11 @@
 import {
   CONTENT_VERSIONS_KEPT,
   contentTypeToParam,
+  draftFieldsSchemaFor,
   findMediaRefs,
+  HOME_SLUG,
+  TITLE_LIMITS,
+  typeProblems,
   TRASH_RETENTION_DAYS,
   isReservedSlug,
   proposeSlug,
@@ -16,6 +20,7 @@ import type { Clock } from "../../lib/clock.js";
 import { AppError, notFoundError } from "../../lib/errors.js";
 import type { AuditService } from "../audit/service.js";
 import type { ContentRepository, Db, ItemWithLive } from "./repository.js";
+import { publicFields } from "./public-fields.js";
 import { publishProblems, type MediaStatus } from "./rules.js";
 
 export interface Actor {
@@ -83,6 +88,10 @@ export function contentTags(type: ContentType, ...slugs: (string | null | undefi
   return tags;
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
 export class ContentService {
   constructor(private readonly deps: Deps) {}
 
@@ -115,13 +124,15 @@ export class ContentService {
 
   async create(actor: Actor, input: CreateContentInput): Promise<ContentView> {
     return this.write(async (tx) => {
+      this.assertTitleLength(input.type, input.title);
+      const content = this.parseFields(input.type, false, input.content);
       const slug = input.slug ?? (await this.uniqueSlug(tx, input.type, proposeSlug(input.title)));
       this.assertSlugAllowed(input.type, slug);
       const item = await this.repo.insert(tx, {
         type: input.type,
         title: input.title,
         slug,
-        draft: input.content as Prisma.InputJsonValue,
+        draft: content as Prisma.InputJsonValue,
       });
       await this.audit(tx, actor, "content.created", item.id, { type: item.type });
       return { value: this.toView(item), tags: [] };
@@ -133,21 +144,42 @@ export class ContentService {
       const item = await this.mustFind(tx, id);
       this.assertNotTrashed(item);
       this.assertRevision(item, input.revision);
-      if (input.slug !== undefined) this.assertSlugAllowed(item.type, input.slug);
+      if (input.slug !== undefined) {
+        if (item.system && input.slug !== item.slug) throw this.homeLocked();
+        this.assertSlugAllowed(item.type, input.slug);
+      }
+      if (input.title !== undefined) this.assertTitleLength(item.type, input.title);
 
       const title = input.title ?? item.title;
       const slug = input.slug ?? item.slug;
-      const content = input.content ?? item.draft;
+      const content =
+        input.content !== undefined
+          ? this.parseFields(item.type, item.system, input.content)
+          : item.draft;
+      // FR-TSM-04: taking permission back takes the testimonial off the site at once, in the same
+      // step, whichever way the change arrives.
+      const withdrawn =
+        item.type === "TESTIMONIAL" &&
+        asRecord(item.draft)["permission"] === true &&
+        asRecord(content)["permission"] === false;
+      const wasLive = withdrawn && item.state === "PUBLISHED";
       await this.save(tx, item, input.revision, {
         title,
         slug,
         draft: content as Prisma.InputJsonValue,
+        ...(withdrawn && (item.state === "PUBLISHED" || item.state === "SCHEDULED")
+          ? { state: item.state === "PUBLISHED" ? "UNPUBLISHED" : "DRAFT", scheduledFor: null }
+          : {}),
       });
+      if (withdrawn) await this.audit(tx, actor, "content.permission_withdrawn", id);
       // Autosave only moves the working copy; an explicit save also keeps a version (FR-CNT-06/08).
       if (input.source === "save") {
         await this.snapshot(tx, item.id, { title, slug, content }, actor.id, "save");
       }
-      return { value: await this.view(tx, id), tags: [] };
+      return {
+        value: await this.view(tx, id),
+        tags: wasLive ? contentTags(item.type, item.publishedSlug) : [],
+      };
     });
   }
 
@@ -202,6 +234,7 @@ export class ContentService {
     return this.write(async (tx) => {
       const item = await this.mustFind(tx, id);
       this.assertRevision(item, revision);
+      if (item.system) throw this.homeLocked();
       if (item.state !== "PUBLISHED") throw this.wrongState(item.state, "unpublished");
       await this.save(tx, item, revision, { state: "UNPUBLISHED" });
       await this.audit(tx, actor, "content.unpublished", id);
@@ -214,6 +247,7 @@ export class ContentService {
     return this.write(async (tx) => {
       const item = await this.mustFind(tx, id);
       this.assertRevision(item, revision);
+      if (item.system) throw this.homeLocked();
       if (item.state === "TRASH") throw this.wrongState(item.state, "moved to Trash");
       const wasLive = item.state === "PUBLISHED";
       await this.save(tx, item, revision, {
@@ -264,6 +298,132 @@ export class ContentService {
       await this.audit(tx, actor, "content.version_restored", id, { number });
       return { value: await this.view(tx, id), tags: [] };
     });
+  }
+
+  // ---------- the locked Home page (FR-HOM-10) ----------
+
+  /** Makes sure the Home page exists. It is created empty and as a draft: the Owner writes it. */
+  async ensureHome(): Promise<ContentView> {
+    const existing = await this.repo.findSystem(this.repo.client, HOME_SLUG);
+    if (existing) return this.toView(existing);
+    try {
+      const created = await this.repo.insert(this.repo.client, {
+        type: "PAGE",
+        title: "Home",
+        slug: HOME_SLUG,
+        draft: {},
+        system: true,
+      });
+      return this.toView(created);
+    } catch (err) {
+      // Two starts at once: the other one won.
+      const again = await this.repo.findSystem(this.repo.client, HOME_SLUG);
+      if (again) return this.toView(again);
+      throw err;
+    }
+  }
+
+  // ---------- order, copies (FR-CNT-12, FR-SVM-01, FR-PRM-01) ----------
+
+  /**
+   * Puts every orderable item of a type in the given order. The list must name exactly the items
+   * that exist (not in Trash); if someone added or removed one meanwhile, nothing changes and the
+   * Owner is asked to reload (FR-CNT-13).
+   */
+  async reorder(actor: Actor, type: ContentType, ids: string[]): Promise<void> {
+    await this.write(async (tx) => {
+      const current = await this.repo.orderableIds(tx, type);
+      const same = current.length === ids.length && current.every((id) => ids.includes(id));
+      if (!same) {
+        throw new AppError(
+          409,
+          "stale_list",
+          "The list changed since you opened it. Reload it and try again.",
+        );
+      }
+      await this.repo.setSortOrders(tx, ids);
+      await this.audit(tx, actor, "content.reordered", ids[0] ?? "-", { type });
+      return { value: undefined, tags: contentTags(type) };
+    });
+  }
+
+  /** A new draft with the same content and a new address (FR-SVM-01, FR-PRM-01). */
+  async duplicate(actor: Actor, id: string): Promise<ContentView> {
+    return this.write(async (tx) => {
+      const item = await this.mustFind(tx, id);
+      if (item.system) throw this.homeLocked();
+      this.assertNotTrashed(item);
+      const limit = TITLE_LIMITS[item.type];
+      const suffix = " (copy)";
+      const title = [...item.title].slice(0, limit - suffix.length).join("") + suffix;
+      const slug = await this.uniqueSlug(tx, item.type, proposeSlug(title));
+      const copy = await this.repo.insert(tx, {
+        type: item.type,
+        title,
+        slug,
+        draft: item.draft as Prisma.InputJsonValue,
+      });
+      await this.audit(tx, actor, "content.duplicated", copy.id, { from: item.id });
+      return { value: this.toView(copy), tags: [] };
+    });
+  }
+
+  /** Other items that mention this one: shown before deleting a service or project (FR-SVM-05). */
+  async mentionedBy(id: string) {
+    await this.mustFind(this.repo.client, id);
+    return this.repo.findMentioning(this.repo.client, id);
+  }
+
+  // ---------- categories and tags in project content (FR-PRM-03, FR-PRM-08) ----------
+
+  projectsUsing(field: "categoryIds" | "tagIds", id: string) {
+    return this.repo.findProjectsUsing(this.repo.client, field, id);
+  }
+
+  /**
+   * Replaces one category or tag with another (or removes it) in every project, working copy and
+   * live copy alike, inside the caller's transaction. Returns the cache tags to refresh.
+   */
+  async rewriteTaxonomy(
+    tx: Db,
+    field: "categoryIds" | "tagIds",
+    from: string,
+    to: string | null,
+  ): Promise<string[]> {
+    const rewrite = (content: unknown) => {
+      const record = asRecord(content);
+      const list = Array.isArray(record[field]) ? (record[field] as string[]) : [];
+      if (!list.includes(from)) return null;
+      const next = list.flatMap((entry) => (entry === from ? (to ? [to] : []) : [entry]));
+      return { ...record, [field]: [...new Set(next)] };
+    };
+    const rows = await this.repo.findProjectsUsing(tx, field, from);
+    let touchedLive = false;
+    for (const row of rows) {
+      const item = await this.repo.findById(tx, row.id);
+      if (!item) continue;
+      const draft = rewrite(item.draft);
+      if (draft) {
+        await this.repo.updateWithRevision(tx, item.id, item.revision, {
+          draft: draft as Prisma.InputJsonValue,
+        });
+      }
+      const live = item.publishedVersion ? rewrite(item.publishedVersion.content) : null;
+      if (live && item.publishedVersion) {
+        await this.repo.updateVersionContent(
+          tx,
+          item.publishedVersion.id,
+          live as Prisma.InputJsonValue,
+        );
+        touchedLive = true;
+      }
+    }
+    return touchedLive ? contentTags("PROJECT") : [];
+  }
+
+  /** Refresh after a change that was made outside this service's own transactions. */
+  refresh(tags: string[]) {
+    if (tags.length > 0) this.deps.afterCommit?.(tags);
   }
 
   // ---------- where media is used (FR-MED-09) ----------
@@ -464,9 +624,87 @@ export class ContentService {
     const ids = findMediaRefs(item.draft).map((ref) => ref.id);
     const media =
       this.deps.mediaStatus && ids.length ? await this.deps.mediaStatus(ids) : new Map();
-    return publishProblems(
-      { type: item.type, title: item.title, slug: item.slug, content: item.draft },
+    const home = "system" in item && item.system === true;
+    const problems = publishProblems(
+      { type: item.type, title: item.title, slug: item.slug, content: item.draft, system: home },
       media,
+    );
+    const merge = (more: Record<string, string[]>) => {
+      for (const [field, codes] of Object.entries(more)) (problems[field] ??= []).push(...codes);
+    };
+    merge(typeProblems(item.type, item.draft, { home, now: this.deps.clock.now() }));
+    merge(await this.referenceProblems(item.type, item.draft));
+    return problems;
+  }
+
+  /** Categories, tags and related items named in the content must still exist (FR-PRM-02, FR-SVM-04). */
+  private async referenceProblems(type: ContentType, draft: unknown) {
+    const c = asRecord(draft);
+    const out: Record<string, string[]> = {};
+    const db = this.repo.client;
+    const check = async (
+      field: string,
+      ids: unknown,
+      lookup: (ids: string[]) => Promise<Set<string>>,
+    ) => {
+      if (!Array.isArray(ids) || ids.length === 0) return;
+      const wanted = ids.filter((v): v is string => typeof v === "string");
+      const found = await lookup(wanted);
+      if (wanted.some((id) => !found.has(id))) out[`content.${field}`] = ["not_found"];
+    };
+    if (type === "PROJECT") {
+      await check("categoryIds", c["categoryIds"], (ids) =>
+        this.repo.existingTaxonomyIds(db, "category", ids),
+      );
+      await check("tagIds", c["tagIds"], (ids) => this.repo.existingTaxonomyIds(db, "tag", ids));
+      await check("relatedServiceIds", c["relatedServiceIds"], (ids) =>
+        this.repo.existingContentIds(db, "SERVICE", ids),
+      );
+    }
+    if (type === "SERVICE") {
+      await check("relatedProjectIds", c["relatedProjectIds"], (ids) =>
+        this.repo.existingContentIds(db, "PROJECT", ids),
+      );
+      await check("relatedTestimonialIds", c["relatedTestimonialIds"], (ids) =>
+        this.repo.existingContentIds(db, "TESTIMONIAL", ids),
+      );
+    }
+    if (type === "TESTIMONIAL") {
+      await check("relatedServiceId", c["relatedServiceId"] ? [c["relatedServiceId"]] : [], (ids) =>
+        this.repo.existingContentIds(db, "SERVICE", ids),
+      );
+      await check("relatedProjectId", c["relatedProjectId"] ? [c["relatedProjectId"]] : [], (ids) =>
+        this.repo.existingContentIds(db, "PROJECT", ids),
+      );
+    }
+    return out;
+  }
+
+  /** The type's own limits and shapes; returns the cleaned fields (rich text rebuilt, currency upper-cased). */
+  private parseFields(type: ContentType, home: boolean, content: unknown): Record<string, unknown> {
+    const result = draftFieldsSchemaFor(type, { home }).safeParse(content ?? {});
+    if (result.success) return result.data as Record<string, unknown>;
+    const fieldErrors: Record<string, string[]> = {};
+    for (const issue of result.error.issues) {
+      const key = ["content", ...issue.path.map(String)].join(".");
+      (fieldErrors[key] ??= []).push(issue.message);
+    }
+    throw new AppError(400, "invalid_request", "Check the details and try again.", { fieldErrors });
+  }
+
+  private assertTitleLength(type: ContentType, title: string) {
+    if ([...title].length > TITLE_LIMITS[type]) {
+      throw new AppError(400, "invalid_request", "Check the details and try again.", {
+        fieldErrors: { title: ["too_long"] },
+      });
+    }
+  }
+
+  private homeLocked() {
+    return new AppError(
+      409,
+      "home_locked",
+      "The Home page cannot be unpublished or deleted. Use maintenance mode to take the site offline.",
     );
   }
 
@@ -641,7 +879,7 @@ export class ContentService {
       type: item.type,
       title: live.title,
       slug: item.publishedSlug,
-      content: live.content,
+      content: publicFields(item.type, live.content),
       publishedAt: item.publishedAt,
       path: publicPath(item.type, item.publishedSlug),
     };
