@@ -41,6 +41,8 @@ export interface ContentView {
   scheduledFor: Date | null;
   publishedAt: Date | null;
   trashedAt: Date | null;
+  /** The locked Home page (FR-HOM-10). */
+  system: boolean;
   /** Where the live copy is shown, if it has a page of its own. */
   publicPath: string | null;
   /** True when the working copy differs from what visitors see (FR-CNT-02). */
@@ -865,6 +867,7 @@ export class ContentService {
       scheduledFor: item.scheduledFor,
       publishedAt: item.publishedAt,
       trashedAt: item.trashedAt,
+      system: item.system,
       publicPath: publicPath(item.type, item.slug),
       hasDraftChanges,
       createdAt: item.createdAt,

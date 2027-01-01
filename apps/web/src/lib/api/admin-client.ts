@@ -11,6 +11,8 @@ export type AdminResult<T> =
       /** The API's own plain-language message (safe to show). */
       message?: string | undefined;
       details?: Record<string, unknown> | undefined;
+      /** Field by field, the reasons the API refused (as codes). */
+      fieldErrors?: Record<string, string[]> | undefined;
     };
 
 // The browser's one way to call the Dashboard API's own routes (the auth routes use auth-client).
@@ -60,7 +62,12 @@ export async function adminUpload<T = unknown>(
 async function read<T>(res: Response): Promise<AdminResult<T>> {
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as {
-      error?: { code?: string; message?: string; details?: Record<string, unknown> };
+      error?: {
+        code?: string;
+        message?: string;
+        details?: Record<string, unknown>;
+        fieldErrors?: Record<string, string[]>;
+      };
     } | null;
     return {
       ok: false,
@@ -68,6 +75,7 @@ async function read<T>(res: Response): Promise<AdminResult<T>> {
       code: body?.error?.code,
       message: body?.error?.message,
       details: body?.error?.details,
+      fieldErrors: body?.error?.fieldErrors,
     };
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null);

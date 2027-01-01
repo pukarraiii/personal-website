@@ -2,6 +2,10 @@
 
 Applies to everything under `apps/web`. Read the root [CLAUDE.md](../../CLAUDE.md) first. References: [product & brand](../../docs/product.md), [requirements](../../docs/requirements.md), [quality & accessibility](../../docs/quality-and-security.md), [architecture](../../docs/architecture.md).
 
+## Content editors (Phase 4)
+
+`/admin/content/[type]` (list) and `/admin/content/[type]/[id]` (editor, with `/preview`). `ContentEditor` is the one frame every type uses: title and address, autosave (short pause after typing, never more than 30 s), Save (makes a version), Publish, Schedule in Nepal time, Versions, Trash, and the conflict dialog. A type's own fields are a component registered in `components/admin/content/editors.tsx` (client) **and** the type added to `EDITABLE_TYPES` in `lib/content.ts` (server-safe: a server page cannot read a client module's exports). Rich text goes through `RichTextEditor` (Tiptap, same allowlist as the API) and is shown with `RichTextView` (React elements only; never `dangerouslySetInnerHTML`). Pictures are stored as `{ "mediaId" }`; unpublishable problems come back from the API by field and are shown by `ProblemsPanel` from the catalog in `messages.content`.
+
 ## Media library (Phase 3)
 
 `/admin/media` (list, upload, search, storage meter) and `/admin/media/[id]` (details, where used, Replace file, Delete with a confirmation naming the item) in `components/admin/media/`. `MediaPicker` and `MediaField` are the reusable way to choose a picture (General Settings now, content editors in Phase 4): pictures without alternative text are shown but cannot be chosen. Refusal messages come from the API (`refusalText`), which owns the rules. Images load straight from the storage provider with `<img>`; the list shows the smallest size. No design exists for these screens yet, so they reuse the existing Admin components and tokens (`styles/media.css`); design input requested from the Owner.
