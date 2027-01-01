@@ -16,7 +16,13 @@ export interface NavGroup {
 // entries: Content items and Enquiries arrive with Phases 4 and 6.
 export const NAV_GROUPS: NavGroup[] = [
   { heading: null, items: [{ href: "/admin", label: m.overview }] },
-  { heading: m.contentGroup, items: [{ href: "/admin/media", label: m.mediaLibrary }] },
+  {
+    heading: m.contentGroup,
+    items: [
+      { href: "/admin/content/page", label: m.pages },
+      { href: "/admin/media", label: m.mediaLibrary },
+    ],
+  },
   {
     heading: m.settingsGroup,
     items: [
