@@ -8,6 +8,7 @@ export type AdminGet<T> =
   | { status: "second_factor_required" }
   | { status: "forbidden" }
   | { status: "invalid" }
+  | { status: "not_found" }
   | { status: "unavailable" };
 
 /**
@@ -35,6 +36,7 @@ export async function adminGet<T>(path: string): Promise<AdminGet<T>> {
         : { status: "forbidden" };
     }
     if (res.status === 400) return { status: "invalid" };
+    if (res.status === 404) return { status: "not_found" };
     if (!res.ok) return { status: "unavailable" };
     return { status: "ok", data: (await res.json()) as T };
   } catch {
@@ -68,6 +70,7 @@ export async function getAccount(): Promise<AccountResult> {
     return { status: "ok", user: result.data.user, session: result.data.session };
   }
   if (result.status === "forbidden" || result.status === "invalid") return { status: "signed_out" };
+  if (result.status === "not_found") return { status: "unavailable" };
   return result;
 }
 

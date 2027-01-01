@@ -2,6 +2,7 @@
 @import "../styles/tokens.css";
 @import "../styles/design-system.css";
 @import "../styles/auth.css";
+@import "../styles/media.css";
 
 /* Tailwind utilities read the design tokens, so classes like bg-surface-2 and text-text-2 follow
    the active theme. Do not hard-code colours, sizes or fonts in a screen. */

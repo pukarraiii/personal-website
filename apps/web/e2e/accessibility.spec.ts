@@ -111,6 +111,7 @@ test.describe("signed in pages", () => {
     ["account settings", "/admin/account"],
     ["audit log", "/admin/audit"],
     ["general settings", "/admin/settings"],
+    ["media library", "/admin/media"],
   ] as const;
 
   for (const size of SIZES) {

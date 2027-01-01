@@ -15,11 +15,14 @@ export function Modal({
   titleId,
   onEscape,
   solid = false,
+  wide = false,
   children,
 }: {
   titleId: string;
   onEscape?: (() => void) | undefined;
   solid?: boolean;
+  /** A larger panel, for lists. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDivElement>(null);
@@ -62,7 +65,7 @@ export function Modal({
     <div className={solid ? "tp-overlay tp-overlay--solid" : "tp-overlay"} onKeyDown={onKeyDown}>
       <div
         ref={dialog}
-        className="tp-dialog"
+        className={wide ? "tp-dialog tp-dialog--wide" : "tp-dialog"}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

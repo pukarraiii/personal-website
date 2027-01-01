@@ -14,4 +14,4 @@ test-results
 
 .next-e2e
 
-apps/api/.uploads
+apps/api/.uploads*
