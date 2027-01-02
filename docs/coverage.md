@@ -103,13 +103,20 @@ Every other module (content, media, enquiries, privacy, analytics, backup) start
 | FR-PRM-06, FR-PRJ-09 client permission starts as no; name hidden without it | Must | T | Verified | API, and the editor (the box starts unticked with its explanation; e2e "the client's name is left off the public page unless permission is recorded", AC-PRJ-2) |
 | FR-TSM-02..04, FR-TST-04, FR-TST-07 permission, its date, withdrawal, photograph | Must | T | Verified | API, and the editor: permission, date (not in the future), private note, photograph permission; publishing is refused without them; "Record withdrawal" asks first, then unpublishes at once (AC-TSM-1 in e2e) |
 | FR-TSM-05, FR-TST-05 no ratings, no generated testimonial text | Must | I | Verified | Schemas are strict: a `rating` field is refused (`content-fields.test.ts`) |
-| FR-HOM-10 Home page cannot be deleted or unpublished | Must | T | Verified (API) | "the locked Home page" |
-| FR-PGM-06, 07, FR-NAV-03, 04 menus and their warnings | Must/Should | T | Verified (API) | "menus": order, 30-character labels, one target, hidden when the target is unpublished, Owner warned; editor: PR E |
-| AC-PFM-1, AC-ABT-2 experience dates | Must | T | Verified (fields) | "an experience entry's end cannot be before its start"; editor: PR E |
-| FR-SVM-02 display order, featured | Must | T | Partly | Order buttons in the list and the Featured flag in the service editor; the Home page featured list: PR E |
+| FR-HOM-10 Home page cannot be deleted or unpublished | Must | T | Verified | API "the locked Home page"; the Home page editor shows no Unpublish or Trash (e2e `profile-home-menus.spec.ts`) |
+| FR-PGM-06, 07, FR-NAV-03, 04 menus and their warnings | Must/Should | T | Verified | API "menus"; the Menus screen: rename, show/hide, reorder, remove after confirming, add a page or an address, warning for an unpublished page (`profile-home-menus.test.tsx`, e2e) |
+| AC-PFM-1, AC-ABT-2 experience dates | Must | T | Verified | Fields test, and the editor refuses an end before the start with the reason (e2e); "I still do this" shows Present |
+| FR-SVM-02 display order, featured | Must | T | Verified | Order buttons, the Featured flag, and the Home page featured list in the chosen order (e2e "a service is featured in the chosen order and only three fit") |
 | FR-SVM-04 audience tags, related projects and testimonials | Should | D | Verified | Service editor: audience checkboxes, related pickers (`content-fields.test.tsx`, e2e "links a related project") |
 | FR-TSM-05 no function that writes testimonial text | Must | I | Verified | Editors have no rating, suggestion or generation control (`content-fields.test.tsx`) |
 | FR-PRM-01 create, edit, duplicate, publish, unpublish, delete projects | Must | T | Verified | Project editor on the shared frame; AC-PRM-1 in e2e (refused with each missing field named, then published) |
 | FR-PRM-04 gallery of up to 20 with captions, reorderable | Must | D | Verified | `projects-taxonomy.test.tsx` (limit of 20, add/remove/move buttons) |
 | FR-PRM-05 cover and focal point | Should | D | Verified | Labelled sliders and a preview of the crop; saved with the cover (e2e "the focal point is saved with the cover") |
-| FR-PRM-07 featured and order | Must | T | Partly | Featured flag and order buttons; the Home page list: PR E |
+| FR-PRM-07 featured and order | Must | T | Verified | Featured flag, order buttons, and the Home page list (up to 6 projects) |
+| FR-PFM-01, 02 tagline, biography, portrait; add, edit, reorder, remove skills, experience, education, certifications | Must | D | Verified | Profile screen and entry editors (`profile-home-menus.test.tsx`, e2e) |
+| FR-PFM-03, FR-ABT-06 hide any profile section | Must | T | Verified | Setting `profile.hidden` (API test, public read); the box saves at once and goes back on failure; the public About page applies it in Phase 5 |
+| FR-ABT-03 skill levels are words only | Must | I | Verified | The level list offers Working, Proficient, Advanced and "Not shown"; no number or bar (`profile-home-menus.test.tsx`) |
+| FR-HOM-04, FR-PGM-02 show, hide, reorder Home sections; see which will not appear | Must | D | Verified | Home editor section list with a "will not appear" list naming each section hidden or empty (unit and e2e); a live preview of the page comes in Phase 5 |
+| FR-HOM-05, FR-PGM-03 featured services, projects, testimonials, in order | Must | T | Verified | Ordered picker; limits 3, 6 and 6 are enforced by the API (`content-fields.test.ts`); the testimonial limit is proposed |
+| FR-HOM-08, FR-PGM-04 highlights, steps, logos with permission | Must | I/D | Verified | Owner-typed figures only; a logo is counted as shown only with permission ticked and dated |
+| FR-PGM-05 custom page menu placement | Should | D | Verified | "Menu places" boxes on the page editor add or remove its entry in the main or footer menu (e2e) |

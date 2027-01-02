@@ -19,6 +19,8 @@ export default async function ContentListPage({ params }: { params: Promise<{ ty
   const { type: param } = await params;
   const type = contentTypeFromParam(param);
   if (!type || !EDITABLE_TYPES.includes(type)) notFound();
+  // Profile entries of different kinds are managed together on the Profile screen.
+  if (type === "PROFILE_ENTRY") redirect("/admin/profile");
   const labels = m.types[type]!;
 
   const account = await getAccount();

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ContentType } from "../enums.js";
-import { mediaRefSchema } from "../settings.js";
+import { mediaRefSchema, PROFILE_SECTIONS } from "../settings.js";
 import { isRichTextEmpty, richTextLength, richTextSchema, type RichDoc } from "./richtext.js";
 
 // The fields of each content type, with the limits from the SRS data tables. The schemas here are
@@ -162,13 +162,7 @@ export const testimonialFieldsSchema = z
 
 // ---------- Profile (FR-ABT-*, FR-PFM-*) ----------
 
-export const PROFILE_KINDS = [
-  "ABOUT",
-  "SKILL",
-  "EXPERIENCE",
-  "EDUCATION",
-  "CERTIFICATION",
-] as const;
+export const PROFILE_KINDS = PROFILE_SECTIONS;
 export type ProfileKind = (typeof PROFILE_KINDS)[number];
 /** FR-ABT-03: words only, never percentages or bars. */
 export const SKILL_LEVELS = ["WORKING", "PROFICIENT", "ADVANCED"] as const;
@@ -234,7 +228,8 @@ export const HOME_SECTIONS = [
 ] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 /** FR-HOM-05: how many featured items the Home page shows unless the Owner chooses fewer. */
-export const HOME_FEATURED_LIMITS = { services: 3, projects: 6 } as const;
+/** The testimonial limit is **proposed**: the SRS names none. */
+export const HOME_FEATURED_LIMITS = { services: 3, projects: 6, testimonials: 6 } as const;
 const cta = z.object({ label: text(30).min(1), target: linkTargetSchema }).strict();
 
 export const homeFieldsSchema = z
@@ -255,9 +250,9 @@ export const homeFieldsSchema = z
       .max(HOME_SECTIONS.length)
       .refine((list) => new Set(list.map((s) => s.section)).size === list.length, "duplicate")
       .optional(),
-    featuredServiceIds: idList(12),
-    featuredProjectIds: idList(12),
-    featuredTestimonialIds: idList(12),
+    featuredServiceIds: idList(HOME_FEATURED_LIMITS.services),
+    featuredProjectIds: idList(HOME_FEATURED_LIMITS.projects),
+    featuredTestimonialIds: idList(HOME_FEATURED_LIMITS.testimonials),
     /** FR-HOM-08: figures the Owner types in. Nothing here is generated or estimated. */
     highlights: z
       .array(z.object({ label: text(60).min(1), value: text(30).min(1) }).strict())

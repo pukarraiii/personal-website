@@ -5,7 +5,7 @@ import { DEFAULT_SITE_TIME_ZONE } from "./time.js";
 // schema, shared by the Dashboard form and the API. Nothing here invents Owner content: colours,
 // contact details and social links start empty (BR-07, OI-02).
 
-export const SETTING_KEYS = ["site", "theme", "contact", "locale"] as const;
+export const SETTING_KEYS = ["site", "theme", "contact", "locale", "profile"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 export const settingKeySchema = z.enum(SETTING_KEYS);
 
@@ -127,22 +127,45 @@ export const localeSettingSchema = z
   })
   .strict();
 
+/** The parts of the About page (FR-ABT-*). The profile entry kinds use the same words. */
+export const PROFILE_SECTIONS = [
+  "ABOUT",
+  "SKILL",
+  "EXPERIENCE",
+  "EDUCATION",
+  "CERTIFICATION",
+] as const;
+export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
+
+/** FR-PFM-03: sections the Owner has hidden. A hidden section leaves no placeholder (FR-ABT-06). */
+export const profileSettingSchema = z
+  .object({
+    hidden: z
+      .array(z.enum(PROFILE_SECTIONS))
+      .max(PROFILE_SECTIONS.length)
+      .refine((list) => new Set(list).size === list.length, "duplicate"),
+  })
+  .strict();
+
 export const SETTING_SCHEMAS = {
   site: siteSettingSchema,
   theme: themeSettingSchema,
   contact: contactSettingSchema,
   locale: localeSettingSchema,
+  profile: profileSettingSchema,
 } as const;
 
 export type SiteSetting = z.infer<typeof siteSettingSchema>;
 export type ThemeSetting = z.infer<typeof themeSettingSchema>;
 export type ContactSetting = z.infer<typeof contactSettingSchema>;
 export type LocaleSetting = z.infer<typeof localeSettingSchema>;
+export type ProfileSetting = z.infer<typeof profileSettingSchema>;
 export type SettingValues = {
   site: SiteSetting;
   theme: ThemeSetting;
   contact: ContactSetting;
   locale: LocaleSetting;
+  profile: ProfileSetting;
 };
 
 /**
@@ -159,13 +182,20 @@ export const SETTING_DEFAULTS: SettingValues = {
     workingDays: ["SUN", "MON", "TUE", "WED", "THU", "FRI"],
     maintenanceMode: false,
   },
+  profile: { hidden: [] },
 };
 
 /**
  * The settings a visitor may be told. Listed explicitly: a key added later (notification
  * addresses, retention periods) stays private until someone decides it is public.
  */
-export const PUBLIC_SETTING_KEYS: readonly SettingKey[] = ["site", "theme", "contact", "locale"];
+export const PUBLIC_SETTING_KEYS: readonly SettingKey[] = [
+  "site",
+  "theme",
+  "contact",
+  "locale",
+  "profile",
+];
 
 // ---------- Contrast (FR-SET-07) ----------
 

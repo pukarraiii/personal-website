@@ -96,6 +96,15 @@ describe("limits from the SRS tables", () => {
     expect(bad(profileFieldsSchema, { kind: "CERTIFICATION", link: "not a link" })).toBe(false);
     expect(bad(profileFieldsSchema, { kind: "EXPERIENCE", dateOfBirth: "1990-01-01" })).toBe(false);
   });
+  it("home page keeps featured lists to the chosen limits (FR-HOM-05)", () => {
+    const ids = (n: number) =>
+      Array.from({ length: n }, (_, i) => `11111111-2222-4333-8444-5555555555${10 + i}`);
+    expect(bad(homeFieldsSchema, { featuredServiceIds: ids(3) })).toBe(true);
+    expect(bad(homeFieldsSchema, { featuredServiceIds: ids(4) })).toBe(false);
+    expect(bad(homeFieldsSchema, { featuredProjectIds: ids(6) })).toBe(true);
+    expect(bad(homeFieldsSchema, { featuredProjectIds: ids(7) })).toBe(false);
+    expect(bad(homeFieldsSchema, { featuredTestimonialIds: ids(7) })).toBe(false);
+  });
   it("home page", () => {
     expect(bad(homeFieldsSchema, { hero: { headline: "x".repeat(81) } })).toBe(false);
     expect(bad(homeFieldsSchema, { hero: { statement: "x".repeat(221) } })).toBe(false);
