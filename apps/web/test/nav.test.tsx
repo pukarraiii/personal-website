@@ -30,6 +30,7 @@ describe("NavLinks", () => {
       m.testimonials,
       m.pages,
       m.menus,
+      m.redirects,
       m.taxonomy,
       m.mediaLibrary,
       m.generalSettings,

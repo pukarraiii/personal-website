@@ -9,6 +9,7 @@ import { HomeFields } from "./fields/home-fields";
 import { PageMenuPlaces } from "./fields/page-menu-places";
 import { ProfileFields } from "./fields/profile-fields";
 import { ProjectFields } from "./fields/project-fields";
+import { SeoFields } from "./fields/seo-fields";
 import { ServiceFields } from "./fields/service-fields";
 import { TestimonialFields } from "./fields/testimonial-fields";
 
@@ -18,7 +19,15 @@ const m = messages.content;
 function PageFields(props: FieldsProps) {
   const { content, onChange, errors, item } = props;
   // The locked Home page has its own fields (FR-HOM-*).
-  if (item.system) return <HomeFields {...props} />;
+  if (item.system) {
+    const hero = (content["hero"] ?? {}) as { statement?: string | null };
+    return (
+      <div className="tp-stack">
+        <HomeFields {...props} />
+        <SeoFields {...props} defaultDescription={hero.statement ?? ""} />
+      </div>
+    );
+  }
   return (
     <div className="tp-stack">
       <RichTextEditor
@@ -27,6 +36,7 @@ function PageFields(props: FieldsProps) {
         onChange={(doc) => onChange({ ...content, body: doc })}
         error={problemText(errors["content.body"])}
       />
+      <SeoFields {...props} defaultDescription="" />
       <PageMenuPlaces itemId={item.id} title={item.title} />
     </div>
   );
@@ -34,8 +44,21 @@ function PageFields(props: FieldsProps) {
 
 export const FIELD_EDITORS: Partial<Record<ContentType, (props: FieldsProps) => React.ReactNode>> =
   {
-    PROJECT: (props) => <ProjectFields {...props} />,
-    SERVICE: (props) => <ServiceFields {...props} />,
+    PROJECT: (props) => (
+      <div className="tp-stack">
+        <ProjectFields {...props} />
+        <SeoFields {...props} defaultDescription={String(props.content["summary"] ?? "")} />
+      </div>
+    ),
+    SERVICE: (props) => (
+      <div className="tp-stack">
+        <ServiceFields {...props} />
+        <SeoFields
+          {...props}
+          defaultDescription={String(props.content["shortDescription"] ?? "")}
+        />
+      </div>
+    ),
     TESTIMONIAL: (props) => <TestimonialFields {...props} />,
     PROFILE_ENTRY: (props) => <ProfileFields {...props} />,
     PAGE: (props) => <PageFields {...props} />,

@@ -229,3 +229,15 @@ button.tp-media-card:disabled {
   height: 100%;
   object-fit: cover;
 }
+
+/* FR-SEO-02: the search and sharing previews in the editor. */
+.tp-seo-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 16px;
+  max-width: 40rem;
+}
+.tp-seo-card__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

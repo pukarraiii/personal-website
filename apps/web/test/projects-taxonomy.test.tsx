@@ -37,7 +37,7 @@ function Harness({
       content={content}
       errors={{}}
       saveNow={async () => {}}
-      item={{ id: "item-1", title: "Item", system: false }}
+      item={{ id: "item-1", title: "Item", system: false, type: "PROJECT", slug: "item" }}
       onChange={setContent}
     />
   );

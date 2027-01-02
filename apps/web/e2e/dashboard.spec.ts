@@ -47,6 +47,7 @@ test.describe("navigation", () => {
       "Testimonials",
       "Pages",
       "Menus",
+      "Redirects",
       "Categories and tags",
       "Media library",
       "General Settings",

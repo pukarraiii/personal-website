@@ -7,12 +7,14 @@ import {
   TITLE_LIMITS,
   typeProblems,
   TRASH_RETENTION_DAYS,
+  isReservedRedirectSource,
   isReservedSlug,
   proposeSlug,
   publicPath,
   type ContentType,
   type CreateContentInput,
   type ListContentQuery,
+  type RedirectInput,
   type UpdateContentInput,
 } from "@app/shared";
 import type { ContentState, Prisma } from "../../generated/prisma/client.js";
@@ -535,6 +537,97 @@ export class ContentService {
     const publicItem = item ? this.toPublic(item) : null;
     if (!publicItem) throw notFoundError();
     return publicItem;
+  }
+
+  // ---------- redirects the Owner maintains (FR-SEO-04) ----------
+
+  async listRedirects() {
+    return (await this.repo.listRedirects(this.repo.client)).map((r) => ({
+      id: r.id,
+      from: r.fromPath,
+      to: r.toPath,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  /**
+   * Adds from -> to. Refused when `from` is a path the site needs, when a live item already has it,
+   * or when it would loop. A target that itself redirects is followed to its end, so there are never
+   * chains; redirects that ended at `from` are pointed at the new target.
+   */
+  async createRedirect(actor: Actor, input: RedirectInput) {
+    return this.write(async (tx) => {
+      const fieldError = (field: "from" | "to", code: string, message: string) =>
+        new AppError(400, "invalid_request", message, { fieldErrors: { [field]: [code] } });
+      if (isReservedRedirectSource(input.from))
+        throw fieldError("from", "reserved", "That address is one the site needs.");
+      if (input.from === input.to)
+        throw fieldError("to", "same_address", "An address cannot redirect to itself.");
+      if (await this.repo.findRedirect(tx, input.from))
+        throw new AppError(409, "already_redirected", "That address already redirects.");
+      if (await this.isLivePath(tx, input.from))
+        throw new AppError(
+          409,
+          "address_in_use",
+          "A published item uses that address. Change or unpublish it first.",
+        );
+      let target = input.to;
+      for (let hops = 0; hops < 10; hops += 1) {
+        if (target === input.from)
+          throw new AppError(409, "redirect_loop", "That redirect would lead back to itself.");
+        const next = await this.repo.findRedirect(tx, target);
+        if (!next) break;
+        target = next.toPath;
+      }
+      if (target === input.from)
+        throw new AppError(409, "redirect_loop", "That redirect would lead back to itself.");
+      await this.repo.repointRedirects(tx, input.from, target);
+      const saved = await this.repo.saveRedirect(tx, input.from, target);
+      await this.deps.audit.recordIn(tx, {
+        actorId: actor.id,
+        action: "redirect.created",
+        objectType: "redirect",
+        objectId: saved.id,
+        outcome: "success",
+        ipAddress: actor.ipAddress ?? null,
+        userAgent: actor.userAgent ?? null,
+      });
+      return {
+        value: { id: saved.id, from: saved.fromPath, to: saved.toPath, createdAt: saved.createdAt },
+        tags: [],
+      };
+    });
+  }
+
+  async deleteRedirect(actor: Actor, id: string): Promise<void> {
+    await this.write(async (tx) => {
+      const found = await this.repo.findRedirectById(tx, id);
+      if (!found) throw notFoundError();
+      await this.repo.deleteRedirectById(tx, id);
+      await this.deps.audit.recordIn(tx, {
+        actorId: actor.id,
+        action: "redirect.deleted",
+        objectType: "redirect",
+        objectId: id,
+        outcome: "success",
+        ipAddress: actor.ipAddress ?? null,
+        userAgent: actor.userAgent ?? null,
+      });
+      return { value: undefined, tags: [] };
+    });
+  }
+
+  /** Whether a published item is served at this path (the address scheme is in `publicPath`). */
+  private async isLivePath(tx: Db, path: string): Promise<boolean> {
+    const two = /^\/(services|portfolio)\/([^/]+)$/.exec(path);
+    const one = /^\/([^/]+)$/.exec(path);
+    const [type, slug] = two
+      ? [two[1] === "services" ? ("SERVICE" as const) : ("PROJECT" as const), two[2]!]
+      : one
+        ? (["PAGE", one[1]!] as const)
+        : [null, null];
+    if (!type || !slug) return false;
+    return Boolean(await this.repo.findPublished(tx, type, slug));
   }
 
   async resolveRedirect(path: string): Promise<{ toPath: string } | null> {

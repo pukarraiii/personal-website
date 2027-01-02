@@ -149,14 +149,14 @@ test("adds a picture from the library, and publishing needs its alternative text
 
   await body(page).click();
   await page.keyboard.type("Meet the team.");
-  await page.getByRole("button", { name: "Picture…" }).click();
+  await page.getByRole("button", { name: "Picture…", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "Choose from the library" });
   await expect(
     picker.getByRole("button", { name: /Choose team\.png\. Needs alternative text/ }),
   ).toBeDisabled();
   await picker.getByRole("button", { name: "Close" }).click();
   await api(page, "patch", `/admin/media/${mediaId}`, { altText: "The team" });
-  await page.getByRole("button", { name: "Picture…" }).click();
+  await page.getByRole("button", { name: "Picture…", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Choose from the library" })
     .getByRole("button", { name: /Choose team\.png/ })

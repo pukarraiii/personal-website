@@ -18,7 +18,7 @@ vi.mock("../src/components/admin/content/rich-text-editor", () => ({
 const s = messages.content.service;
 const t = messages.content.testimonial;
 
-const ITEM = { id: "item-1", title: "Item", system: false };
+const ITEM = { id: "item-1", title: "Item", system: false, type: "SERVICE" as const, slug: "item" };
 
 /** Holds the content like the editor does, and exposes the latest value. */
 function Harness({

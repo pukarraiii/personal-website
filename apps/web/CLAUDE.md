@@ -10,6 +10,10 @@ Applies to everything under `apps/web`. Read the root [CLAUDE.md](../../CLAUDE.m
 
 `/admin/profile` (`components/admin/profile/profile-manager.tsx`): entries by kind, add, reorder within a kind (sends the whole list to `/content/reorder`), and a box per section saved to the `profile` setting. Entries open in the shared editor (`/admin/content/profile-entry/[id]`, fields in `fields/profile-fields.tsx`); `/admin/content/profile-entry` redirects to the Profile screen. `/admin/home` opens the locked Home page item; the PAGE editor shows `HomeFields` when `item.system` is true (`FieldsProps.item`), with the "will not appear" list computed by `sectionsNotAppearing`. A custom page shows `PageMenuPlaces`. `/admin/menus` is `menus/menu-manager.tsx`.
 
+### Search and sharing, redirects (Phase 4, PR F)
+
+`fields/seo-fields.tsx` (`SeoFields`) is added below the fields of services, projects, custom pages and the Home page in `editors.tsx`: title, description, picture, "do not list" box, previews, and `seoWarnings()` advice (never a block). `/admin/redirects` is `redirects/redirect-manager.tsx`; the API explains each refusal by code and the screen shows it next to the field.
+
 ## Media library (Phase 3)
 
 `/admin/media` (list, upload, search, storage meter) and `/admin/media/[id]` (details, where used, Replace file, Delete with a confirmation naming the item) in `components/admin/media/`. `MediaPicker` and `MediaField` are the reusable way to choose a picture (General Settings now, content editors in Phase 4): pictures without alternative text are shown but cannot be chosen. Refusal messages come from the API (`refusalText`), which owns the rules. Images load straight from the storage provider with `<img>`; the list shows the smallest size. No design exists for these screens yet, so they reuse the existing Admin components and tokens (`styles/media.css`); design input requested from the Owner.

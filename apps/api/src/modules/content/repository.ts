@@ -254,6 +254,18 @@ export class ContentRepository {
     return db.redirect.updateMany({ where: { toPath: oldTo }, data: { toPath: newTo } });
   }
 
+  listRedirects(db: Db) {
+    return db.redirect.findMany({ orderBy: { fromPath: "asc" }, take: 1000 });
+  }
+
+  findRedirectById(db: Db, id: string) {
+    return db.redirect.findUnique({ where: { id } });
+  }
+
+  deleteRedirectById(db: Db, id: string) {
+    return db.redirect.delete({ where: { id } });
+  }
+
   saveRedirect(db: Db, fromPath: string, toPath: string) {
     return db.redirect.upsert({
       where: { fromPath },

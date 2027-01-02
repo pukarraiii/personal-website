@@ -60,7 +60,7 @@ Proof is in `apps/api/test/content-lifecycle.test.ts` unless stated. Rows marked
 | FR-CNT-13 two editors cannot overwrite each other | Should | T | Verified | API, and the editor dialog (Escape does nothing; load the latest, or keep mine and save; e2e "asks what to do when someone else saved first") |
 | FR-CNT-14 publish, unpublish, delete, restore audited | Must | T | Verified | "records publish, unpublish, trash and restore"; written in the same transaction |
 | FR-PGM-08 slug proposed, editable, unique | Must | T | Verified | "creating items" |
-| FR-SEO-04 redirects, no loops | Should | T | Partly | Automatic redirects with no chains or loops verified ("never leaves chains or loops"); the screen to view and maintain redirects: Phase 4 |
+| FR-SEO-04 redirects, no loops | Should | T | Verified | Automatic redirects ("never leaves chains or loops"); the Redirects screen and API (`redirects.test.ts`: loops, chains, reserved and live addresses refused; `seo-redirects.test.tsx`; e2e `seo.spec.ts`) |
 | BR-05 deleted content recoverable for 30 days | Must | T | Verified | As FR-CNT-11 |
 | BR-01 only Published content is visible | Must | T | Verified | "publishing and what visitors see"; public responses carry no draft or internal fields |
 | BR-06 changed addresses redirect | Must | T | Verified | "addresses and redirects" |
@@ -120,3 +120,7 @@ Every other module (content, media, enquiries, privacy, analytics, backup) start
 | FR-HOM-05, FR-PGM-03 featured services, projects, testimonials, in order | Must | T | Verified | Ordered picker; limits 3, 6 and 6 are enforced by the API (`content-fields.test.ts`); the testimonial limit is proposed |
 | FR-HOM-08, FR-PGM-04 highlights, steps, logos with permission | Must | I/D | Verified | Owner-typed figures only; a logo is counted as shown only with permission ticked and dated |
 | FR-PGM-05 custom page menu placement | Should | D | Verified | "Menu places" boxes on the page editor add or remove its entry in the main or footer menu (e2e) |
+| FR-SEO-01 title, description, sharing picture per page and item, with defaults | Should | D | Verified | "Search and sharing" fields on services, projects, custom pages and the Home page; empty means the default shown beside the field (`seo-redirects.test.tsx`, e2e) |
+| FR-SEO-02 preview and warnings for missing or over-long text | Should | D | Verified | Search and sharing previews and a "Worth a look" list: no description, no sharing picture, a default title or description that is too long |
+| FR-SEO-03 exclude a page from search indexing | Should | T | Partly | The box saves `seo.noindex` (e2e); the page's robots tag and the sitemap leaving it out come with the public site in Phase 5 |
+| FR-SEO-05 search-tool verification values | Could | T | Deferred | Not in v1.0 (root CLAUDE.md: Could-haves wait for 1.x) |
