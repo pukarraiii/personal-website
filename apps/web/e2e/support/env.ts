@@ -28,6 +28,8 @@ export const API_ENV = {
   BETTER_AUTH_URL: API_URL,
   BETTER_AUTH_SECRET: "e2e-better-auth-secret-0123456789abcdef",
   REVALIDATE_SECRET: "e2e-revalidate-secret-value",
+  // The real refresh is wired, so publishing shows on the public page at once.
+  REVALIDATE_URL: `${WEB_URL}/api/revalidate`,
   SMTP_HOST: "127.0.0.1",
   SMTP_PORT: "1025",
   AUTH_RATE_LIMIT_PER_MINUTE: "5000",

@@ -1,6 +1,6 @@
 import type { RichBlock, RichDoc, RichInline, RichListItem } from "@app/shared";
 import type { ReactNode } from "react";
-import { messages } from "../../../lib/i18n/messages";
+import { messages } from "../../lib/i18n/messages";
 
 export interface ResolvedPicture {
   url: string;

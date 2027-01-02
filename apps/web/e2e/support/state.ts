@@ -14,6 +14,34 @@ async function withDb<T>(work: (client: pg.Client) => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Empties the public site's cached answers, like the API does after a change. Emptying the tables
+ * does not tell the web app, so a test that reads public pages calls this after `resetOwner`.
+ */
+export async function clearPublicCache(): Promise<void> {
+  // A kept-open connection from an earlier call can be reset by the server: try again.
+  let failure = "no answer";
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      const res = await fetch(`${WEB_URL}/api/revalidate`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${API_ENV.REVALIDATE_SECRET}`,
+          connection: "close",
+        },
+        body: JSON.stringify({ tags: ["content", "settings", "menus", "media", "taxonomy"] }),
+      });
+      if (res.ok) return;
+      failure = `status ${res.status}`;
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`Could not clear the public cache (${failure}).`);
+}
+
 /** Empties every table, the mail inbox, and seeds the one Owner (the real seed script). */
 export async function resetOwner(): Promise<void> {
   await withDb((db) =>

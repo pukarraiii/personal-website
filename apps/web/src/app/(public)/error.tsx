@@ -2,8 +2,11 @@
 
 import { useEffect } from "react";
 import { ButtonControl } from "../../components/ui/button";
+import { messages } from "../../lib/i18n/messages";
 
-// System page (PGS). In this Next.js version the recovery callback is `retry`.
+const m = messages.site.error;
+
+// System page (PGS). Shows no internal detail. In this Next.js version the recovery callback is `retry`.
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
@@ -13,14 +16,11 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
     <section className="ds-section">
       <div className="ds-container">
         <div className="ds-prose">
-          <p className="ds-eyebrow">Something went wrong</p>
-          <h1 className="t-h1 mt-4">The page could not be shown</h1>
-          <p className="t-body-lg mt-4 text-text-2">
-            This is a problem on our side, not yours. Try again, and if it keeps happening come back
-            later.
-          </p>
+          <p className="ds-eyebrow">{m.eyebrow}</p>
+          <h1 className="t-h1 mt-4">{m.title}</h1>
+          <p className="t-body-lg mt-4 text-text-2">{m.body}</p>
           <p className="mt-8">
-            <ButtonControl onClick={() => retry()}>Try again</ButtonControl>
+            <ButtonControl onClick={() => retry()}>{m.retry}</ButtonControl>
           </p>
         </div>
       </div>
