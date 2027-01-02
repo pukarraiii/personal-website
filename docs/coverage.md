@@ -99,8 +99,8 @@ Every other module (content, media, enquiries, privacy, analytics, backup) start
 | FR-SVM-01 create, edit, duplicate, publish, unpublish, delete services | Must | T | Verified | API, and the service list and editor (`services-testimonials.spec.ts`: create, refused publish naming the fields, publish, reload keeps everything; duplicate and Trash from the shared frame) |
 | FR-SVM-03 price and currency, NPR default | Must | T | Verified | `content-fields.test.tsx`: an empty amount means no price (“Contact for quote”, AC-SVC-1 in e2e), zero or a bad code is not stored and says why; a second currency is optional and never converted |
 | FR-SVM-05 warn before deleting what others refer to | Should | T | Partly | `GET /content/:id/mentions` verified; the warning dialog: PR B/C |
-| FR-PRM-02, 03, 08 categories and tags: create, merge, delete with replacement | Must/Should | T | Verified (API) | `taxonomy-menus.test.ts`: merge moves draft and live copies without duplicates; delete refused until replaced or confirmed; screen: PR D |
-| FR-PRM-06, FR-PRJ-09 client permission starts as no; name hidden without it | Must | T | Verified (API) | "leaves the client's name off public pages unless permission is recorded" |
+| FR-PRM-02, 03, 08 categories and tags: create, merge, delete with replacement | Must/Should | T | Verified | API, and the Categories and tags screen: add, rename (duplicate refused), merge, delete listing the projects and needing a replacement or a clear yes (`projects-taxonomy.test.tsx`, e2e `projects-taxonomy.spec.ts`) |
+| FR-PRM-06, FR-PRJ-09 client permission starts as no; name hidden without it | Must | T | Verified | API, and the editor (the box starts unticked with its explanation; e2e "the client's name is left off the public page unless permission is recorded", AC-PRJ-2) |
 | FR-TSM-02..04, FR-TST-04, FR-TST-07 permission, its date, withdrawal, photograph | Must | T | Verified | API, and the editor: permission, date (not in the future), private note, photograph permission; publishing is refused without them; "Record withdrawal" asks first, then unpublishes at once (AC-TSM-1 in e2e) |
 | FR-TSM-05, FR-TST-05 no ratings, no generated testimonial text | Must | I | Verified | Schemas are strict: a `rating` field is refused (`content-fields.test.ts`) |
 | FR-HOM-10 Home page cannot be deleted or unpublished | Must | T | Verified (API) | "the locked Home page" |
@@ -109,3 +109,7 @@ Every other module (content, media, enquiries, privacy, analytics, backup) start
 | FR-SVM-02 display order, featured | Must | T | Partly | Order buttons in the list and the Featured flag in the service editor; the Home page featured list: PR E |
 | FR-SVM-04 audience tags, related projects and testimonials | Should | D | Verified | Service editor: audience checkboxes, related pickers (`content-fields.test.tsx`, e2e "links a related project") |
 | FR-TSM-05 no function that writes testimonial text | Must | I | Verified | Editors have no rating, suggestion or generation control (`content-fields.test.tsx`) |
+| FR-PRM-01 create, edit, duplicate, publish, unpublish, delete projects | Must | T | Verified | Project editor on the shared frame; AC-PRM-1 in e2e (refused with each missing field named, then published) |
+| FR-PRM-04 gallery of up to 20 with captions, reorderable | Must | D | Verified | `projects-taxonomy.test.tsx` (limit of 20, add/remove/move buttons) |
+| FR-PRM-05 cover and focal point | Should | D | Verified | Labelled sliders and a preview of the crop; saved with the cover (e2e "the focal point is saved with the cover") |
+| FR-PRM-07 featured and order | Must | T | Partly | Featured flag and order buttons; the Home page list: PR E |

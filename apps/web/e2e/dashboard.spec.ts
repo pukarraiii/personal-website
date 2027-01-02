@@ -40,9 +40,11 @@ test.describe("navigation", () => {
     const nav = sideNav(page);
     await expect(nav.getByRole("link")).toHaveText([
       "Overview",
+      "Projects",
       "Services",
       "Testimonials",
       "Pages",
+      "Categories and tags",
       "Media library",
       "General Settings",
       "Account Settings",
