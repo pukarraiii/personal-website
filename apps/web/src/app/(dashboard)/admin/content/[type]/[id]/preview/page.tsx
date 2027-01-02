@@ -5,7 +5,7 @@ import { AdminFrame } from "../../../../../../../components/admin/admin-frame";
 import {
   RichTextView,
   type ResolvedPicture,
-} from "../../../../../../../components/admin/content/rich-text-view";
+} from "../../../../../../../components/rich-text/rich-text-view";
 import { Notice } from "../../../../../../../components/forms/notice";
 import { adminGet, getAccount } from "../../../../../../../lib/api/account";
 import type { ContentItem } from "../../../../../../../lib/content";

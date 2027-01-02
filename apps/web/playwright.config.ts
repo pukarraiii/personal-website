@@ -37,6 +37,8 @@ export default defineConfig({
         NEXT_PUBLIC_API_URL: API_URL,
         NEXT_PUBLIC_SITE_URL: WEB_URL,
         NEXT_DIST_DIR: ".next-e2e",
+        REVALIDATE_SECRET: API_ENV.REVALIDATE_SECRET,
+        PUBLIC_REVALIDATE_SECONDS: "3600",
       },
       reuseExistingServer: false,
       timeout: 240_000,

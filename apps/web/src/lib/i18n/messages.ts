@@ -1218,6 +1218,39 @@ export const messages = {
   dashboard: {
     signedInAs: "Signed in as {name}",
   },
+  // The public website frame and system pages (NAV, PGS).
+  site: {
+    skipToContent: "Skip to main content",
+    primaryNav: "Primary",
+    footerNav: "Footer",
+    menuOpen: "Menu",
+    menuClose: "Close menu",
+    homeLabel: "{name}, home",
+    contactHeading: "Contact",
+    socialHeading: "Elsewhere",
+    copyright: "\u00a9 {year} {name}",
+    opensInNewTab: "(opens in a new tab)",
+    breadcrumbs: "Breadcrumb",
+    nothingPublished: "Nothing has been published here yet.",
+    notFound: {
+      eyebrow: "Error 404",
+      title: "This page could not be found",
+      body: "The address may have changed or the page may have been removed. Choose where to go next.",
+      home: "Go to the home page",
+    },
+    error: {
+      eyebrow: "Something went wrong",
+      title: "The page could not be shown",
+      body: "This is a problem on our side, not yours. Try again, and if it keeps happening come back later.",
+      retry: "Try again",
+    },
+    maintenance: {
+      eyebrow: "Back soon",
+      title: "The website is being updated",
+      body: "The site is offline for a short time while it is updated. Please come back later.",
+      contact: "Contact",
+    },
+  },
 } as const;
 
 export function format(template: string, values: Record<string, string>): string {

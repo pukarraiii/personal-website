@@ -124,3 +124,13 @@ Every other module (content, media, enquiries, privacy, analytics, backup) start
 | FR-SEO-02 preview and warnings for missing or over-long text | Should | D | Verified | Search and sharing previews and a "Worth a look" list: no description, no sharing picture, a default title or description that is too long |
 | FR-SEO-03 exclude a page from search indexing | Should | T | Partly | The box saves `seo.noindex` (e2e); the page's robots tag and the sitemap leaving it out come with the public site in Phase 5 |
 | FR-SEO-05 search-tool verification values | Could | T | Deferred | Not in v1.0 (root CLAUDE.md: Could-haves wait for 1.x) |
+| FR-NAV-01, 02 header with brand mark, name and primary menu; brand links Home | Must | I/T | Verified | `SiteHeader` (`public-shell.test.tsx`: mark and name together, link to `/`); the brand mark comes from the `site` setting |
+| FR-NAV-03, 04 menus show the Owner's entries in order; entries to unpublished content are not shown | Must | T | Verified | API hides them; e2e "a published page joins the menu ... and leaves when unpublished" (with the real refresh wired) |
+| FR-NAV-05 current page or section marked | Must | T | Verified | `isCurrentPath` unit tests; e2e checks `aria-current` |
+| FR-NAV-06 menu collapses on small screens and announces open or closed | Must | T | Verified | `PrimaryNav` (unit and e2e at 375 px); without script the links simply show |
+| FR-NAV-07 footer: contact, social links, privacy link, copyright | Must | I | Partly | Contact, social (no opener), the Owner's footer menu (legal pages appear when published) and copyright are built; cookie preferences arrive with consent in Phase 7 |
+| FR-NAV-08 skip to main content | Must | T | Verified | e2e: first Tab stop, Enter lands on the main content |
+| FR-NAV-10 one header call to action the Owner sets | Should | D | Verified | "Header button" setting; shown only when set (unit and e2e) |
+| FR-PGS-06 error page without internal detail | Must | T | Partly | `error.tsx` shows no detail; the way to contact the Owner comes with the contact page (Phase 6) |
+| FR-PGS-07, 08 maintenance page with contact details, status 503; 404 status | Must | T | Verified | `proxy.ts` (Dashboard, sign-in and the API stay open; fails open if settings cannot be read); e2e checks 503, contact e-mail, sign-in reachable, and 404 status |
+| FR-SEO-02 (site side), sitemap | Should | T | Verified | `sitemap.xml` lists published, indexable pages only; a page marked "do not list" or unpublished leaves it (e2e); `robots.txt` keeps `/admin` out |
