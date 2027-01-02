@@ -222,3 +222,25 @@ export const reorderMenuSchema = z
       .refine((ids) => new Set(ids).size === ids.length, "duplicate"),
   })
   .strict();
+
+// ---------- Redirects the Owner maintains (FR-SEO-04, BR-06) ----------
+
+/** A path on this site, as typed: starts with "/", no query, no spaces; a trailing slash is dropped. */
+const sitePath = z
+  .string()
+  .trim()
+  .min(1, "required")
+  .max(300, "too_long")
+  .refine((v) => v.startsWith("/") && !v.startsWith("//") && !/[\s\\?#]/.test(v), "invalid")
+  .transform((v) => (v.length > 1 ? v.replace(/\/+$/, "") : v));
+
+export const redirectInputSchema = z.object({ from: sitePath, to: sitePath }).strict();
+export type RedirectInput = z.infer<typeof redirectInputSchema>;
+
+/** Paths the site itself needs: a redirect from one would break it. */
+export function isReservedRedirectSource(path: string): boolean {
+  const segments = path.split("/").filter(Boolean);
+  if (segments.length === 0) return true;
+  if (segments[0] === "admin" || segments[0] === "api") return true;
+  return segments.length === 1 && RESERVED_PAGE_SLUGS.includes(segments[0]!);
+}

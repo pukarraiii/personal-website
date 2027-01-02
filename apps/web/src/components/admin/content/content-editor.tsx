@@ -27,7 +27,7 @@ export interface FieldsProps {
   /** Saves at once with this content (for a change that must not wait, such as withdrawing permission). */
   saveNow: (next: Record<string, unknown>) => Promise<void>;
   /** The item being edited, for fields that need to know it (the Home page, a page's menu places). */
-  item: { id: string; title: string; system: boolean };
+  item: { id: string; title: string; system: boolean; type: ContentType; slug: string };
 }
 
 type Save = "saved" | "unsaved" | "saving" | "failed";
@@ -271,7 +271,7 @@ export function ContentEditor({ initial }: { initial: ContentItem }) {
           touched();
         },
         errors: fieldErrors,
-        item: { id: item.id, title, system: item.system },
+        item: { id: item.id, title, system: item.system, type, slug },
         saveNow: async (next) => {
           setContent(next);
           const was = live.current.item.state;

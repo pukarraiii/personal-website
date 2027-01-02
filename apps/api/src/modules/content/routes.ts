@@ -3,6 +3,7 @@ import {
   contentTypeSchema,
   createContentSchema,
   listContentQuerySchema,
+  redirectInputSchema,
   reorderContentSchema,
   revisionSchema,
   scheduleContentSchema,
@@ -45,6 +46,20 @@ export function contentAdminRouter(service: ContentService) {
   router.post("/reorder", async (req, res) => {
     const { type, ids } = parse(reorderContentSchema, req.body);
     await service.reorder(actorOf(req, res), type, ids);
+    res.status(204).end();
+  });
+
+  // FR-SEO-04: the Owner's view of redirects, with loops and clashes refused by the service.
+  router.get("/redirects", async (_req, res) => {
+    res.json({ items: await service.listRedirects() });
+  });
+  router.post("/redirects", async (req, res) => {
+    const input = parse(redirectInputSchema, req.body);
+    res.status(201).json(await service.createRedirect(actorOf(req, res), input));
+  });
+  router.delete("/redirects/:id", async (req, res) => {
+    const { id } = parse(idParams, req.params);
+    await service.deleteRedirect(actorOf(req, res), id);
     res.status(204).end();
   });
 

@@ -280,6 +280,7 @@ export const homeFieldsSchema = z
       .object({ headline: optionalText(120), cta: cta.nullable().optional() })
       .strict()
       .optional(),
+    seo: seoSchema.optional(),
   })
   .strict();
 

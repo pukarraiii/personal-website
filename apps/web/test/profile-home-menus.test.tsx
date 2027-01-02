@@ -35,7 +35,7 @@ function Harness({
   Fields,
   start,
   seen,
-  item = { id: "item-1", title: "About us", system: false },
+  item = { id: "item-1", title: "About us", system: false, type: "PAGE", slug: "about-us" },
 }: {
   Fields: (props: FieldsProps) => React.ReactNode;
   start: Record<string, unknown>;
@@ -145,7 +145,7 @@ describe("Home page sections (FR-PGM-02, FR-HOM-04, FR-HOM-07)", () => {
         Fields={HomeFields}
         start={{}}
         seen={seen}
-        item={{ id: "home", title: "Home", system: true }}
+        item={{ id: "home", title: "Home", system: true, type: "PAGE", slug: "home" }}
       />,
     );
     await userEvent.click(
@@ -180,7 +180,7 @@ describe("Home page sections (FR-PGM-02, FR-HOM-04, FR-HOM-07)", () => {
         Fields={HomeFields}
         start={{}}
         seen={seen}
-        item={{ id: "h", title: "Home", system: true }}
+        item={{ id: "h", title: "Home", system: true, type: "PAGE", slug: "home" }}
       />,
     );
     const pick = async (title: string) => {
@@ -206,7 +206,7 @@ describe("Home page sections (FR-PGM-02, FR-HOM-04, FR-HOM-07)", () => {
         Fields={HomeFields}
         start={{ logos: [{ name: "Acme", image: { mediaId: "m1" }, permission: false }] }}
         seen={seen}
-        item={{ id: "h", title: "Home", system: true }}
+        item={{ id: "h", title: "Home", system: true, type: "PAGE", slug: "home" }}
       />,
     );
     await userEvent.click(screen.getByLabelText(`${h.logoPermission} (1)`));
