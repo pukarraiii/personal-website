@@ -33,7 +33,13 @@ function Harness({
   const [content, setContent] = useState(start);
   seen.current = content;
   return (
-    <ProjectFields content={content} errors={{}} saveNow={async () => {}} onChange={setContent} />
+    <ProjectFields
+      content={content}
+      errors={{}}
+      saveNow={async () => {}}
+      item={{ id: "item-1", title: "Item", system: false }}
+      onChange={setContent}
+    />
   );
 }
 

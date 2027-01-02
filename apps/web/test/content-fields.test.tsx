@@ -18,6 +18,8 @@ vi.mock("../src/components/admin/content/rich-text-editor", () => ({
 const s = messages.content.service;
 const t = messages.content.testimonial;
 
+const ITEM = { id: "item-1", title: "Item", system: false };
+
 /** Holds the content like the editor does, and exposes the latest value. */
 function Harness({
   Fields,
@@ -32,7 +34,9 @@ function Harness({
 }) {
   const [content, setContent] = useState(start);
   seen.current = content;
-  return <Fields content={content} errors={{}} saveNow={saveNow} onChange={setContent} />;
+  return (
+    <Fields content={content} errors={{}} saveNow={saveNow} item={ITEM} onChange={setContent} />
+  );
 }
 
 beforeEach(() => {

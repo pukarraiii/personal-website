@@ -111,6 +111,18 @@ describe("reading and saving", () => {
     });
   });
 
+  it("hides profile sections and refuses an unknown or repeated section (FR-PFM-03)", async () => {
+    const a = await ownerAgent();
+    expect((await a.get(`${ADMIN}/profile`)).body.value).toEqual({ hidden: [] });
+    const saved = await a.put(`${ADMIN}/profile`).send({ hidden: ["SKILL", "CERTIFICATION"] });
+    expect(saved.status).toBe(200);
+    expect((await agent(t).get(PUBLIC)).body.settings.profile).toEqual({
+      hidden: ["SKILL", "CERTIFICATION"],
+    });
+    expect((await a.put(`${ADMIN}/profile`).send({ hidden: ["SKILL", "SKILL"] })).status).toBe(400);
+    expect((await a.put(`${ADMIN}/profile`).send({ hidden: ["PASSPORT"] })).status).toBe(400);
+  });
+
   it("changes one setting without touching the others", async () => {
     const a = await ownerAgent();
     await a.put(`${ADMIN}/site`).send({ name: "Kept" });
@@ -215,6 +227,7 @@ describe("what visitors can read (FR-SET-02, FR-SET-06)", () => {
       "brand",
       "contact",
       "locale",
+      "profile",
       "site",
       "theme",
     ]);
