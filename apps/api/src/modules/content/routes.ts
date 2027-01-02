@@ -3,6 +3,7 @@ import {
   contentTypeSchema,
   createContentSchema,
   listContentQuerySchema,
+  publicListQuerySchema,
   redirectInputSchema,
   reorderContentSchema,
   revisionSchema,
@@ -166,7 +167,8 @@ export function contentPublicRouter(service: ContentService) {
   router.get("/content/:type", async (req, res) => {
     const type = contentTypeFromParam(String(req.params["type"]));
     if (!type) throw notFoundError();
-    res.json({ items: await service.listPublished(type) });
+    const query = parse(publicListQuerySchema, req.query);
+    res.json(await service.listPublished(type, query));
   });
 
   router.get("/content/:type/:slug", async (req, res) => {

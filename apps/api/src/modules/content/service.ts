@@ -14,6 +14,7 @@ import {
   type ContentType,
   type CreateContentInput,
   type ListContentQuery,
+  type PublicListQuery,
   type RedirectInput,
   type UpdateContentInput,
 } from "@app/shared";
@@ -527,9 +528,28 @@ export class ContentService {
 
   // ---------- public reading (BR-01: only what is published) ----------
 
-  async listPublished(type: ContentType, limit = 100): Promise<PublicContent[]> {
-    const items = await this.repo.listPublished(this.repo.client, type, limit);
-    return items.map((item) => this.toPublic(item)).filter((x): x is PublicContent => x !== null);
+  async listPublished(
+    type: ContentType,
+    query: PublicListQuery = { limit: 100, cursor: 0 },
+  ): Promise<{ items: PublicContent[]; nextCursor: string | null }> {
+    const rows = await this.repo.listPublished(this.repo.client, type, {
+      limit: query.limit,
+      offset: query.cursor,
+      ids: query.ids,
+      categoryId: query.categoryId,
+      tagId: query.tagId,
+      audience: query.audience,
+    });
+    const page = rows.slice(0, query.limit);
+    return {
+      items: page.map((item) => this.toPublic(item)).filter((x): x is PublicContent => x !== null),
+      nextCursor: rows.length > query.limit ? String(query.cursor + query.limit) : null,
+    };
+  }
+
+  /** How many live projects use a category or tag (for the public filter list). */
+  publishedProjectCount(field: "categoryIds" | "tagIds", id: string) {
+    return this.repo.countPublishedProjectsUsing(this.repo.client, field, id);
   }
 
   async getPublished(type: ContentType, slug: string): Promise<PublicContent> {

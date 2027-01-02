@@ -5,7 +5,14 @@ import { DEFAULT_SITE_TIME_ZONE } from "./time.js";
 // schema, shared by the Dashboard form and the API. Nothing here invents Owner content: colours,
 // contact details and social links start empty (BR-07, OI-02).
 
-export const SETTING_KEYS = ["site", "theme", "contact", "locale", "profile"] as const;
+export const SETTING_KEYS = [
+  "site",
+  "theme",
+  "contact",
+  "locale",
+  "profile",
+  "navigation",
+] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 export const settingKeySchema = z.enum(SETTING_KEYS);
 
@@ -147,12 +154,35 @@ export const profileSettingSchema = z
   })
   .strict();
 
+/** FR-NAV-10: the one call-to-action button in the header. Empty until the Owner sets it. */
+export const navigationSettingSchema = z
+  .object({
+    cta: z
+      .object({
+        label: z.string().trim().min(1, "required").max(30, "too_long"),
+        target: z
+          .string()
+          .trim()
+          .max(500, "too_long")
+          .refine(
+            (v) =>
+              (v.startsWith("/") && !v.startsWith("//") && !/\s|\\/.test(v)) ||
+              /^https:\/\/\S+$/.test(v),
+            "invalid",
+          ),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+
 export const SETTING_SCHEMAS = {
   site: siteSettingSchema,
   theme: themeSettingSchema,
   contact: contactSettingSchema,
   locale: localeSettingSchema,
   profile: profileSettingSchema,
+  navigation: navigationSettingSchema,
 } as const;
 
 export type SiteSetting = z.infer<typeof siteSettingSchema>;
@@ -160,12 +190,14 @@ export type ThemeSetting = z.infer<typeof themeSettingSchema>;
 export type ContactSetting = z.infer<typeof contactSettingSchema>;
 export type LocaleSetting = z.infer<typeof localeSettingSchema>;
 export type ProfileSetting = z.infer<typeof profileSettingSchema>;
+export type NavigationSetting = z.infer<typeof navigationSettingSchema>;
 export type SettingValues = {
   site: SiteSetting;
   theme: ThemeSetting;
   contact: ContactSetting;
   locale: LocaleSetting;
   profile: ProfileSetting;
+  navigation: NavigationSetting;
 };
 
 /**
@@ -183,6 +215,7 @@ export const SETTING_DEFAULTS: SettingValues = {
     maintenanceMode: false,
   },
   profile: { hidden: [] },
+  navigation: { cta: null },
 };
 
 /**
@@ -195,6 +228,7 @@ export const PUBLIC_SETTING_KEYS: readonly SettingKey[] = [
   "contact",
   "locale",
   "profile",
+  "navigation",
 ];
 
 // ---------- Contrast (FR-SET-07) ----------

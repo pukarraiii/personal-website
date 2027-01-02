@@ -100,6 +100,8 @@ interface Deps {
   blob: BlobStore;
   usage: MediaUsageSource[];
   jobs?: BackgroundJobs;
+  /** Called with cache tags once a change has committed, so pages that show the picture refresh. */
+  afterCommit?: (tags: string[]) => void;
 }
 
 type AssetRow = NonNullable<Awaited<ReturnType<MediaRepository["find"]>>>;
@@ -155,6 +157,31 @@ export class MediaService {
       remainingBytes: Math.max(0, limit - bytes),
       items,
     };
+  }
+
+  /** Several items at once for one page; an unknown id is simply left out. */
+  async getPublicMany(ids: string[]): Promise<PublicMedia[]> {
+    const unique = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const rows = await this.repo.findMany(this.repo.client, unique);
+    return rows.flatMap((row) => {
+      const files = row.files as unknown as StoredEntry[];
+      const original = files.find((f) => f.role === "original");
+      if (!original) return [];
+      return [
+        {
+          id: row.id,
+          kind: row.kind,
+          mimeType: row.mimeType,
+          url: original.url,
+          width: row.width,
+          height: row.height,
+          alt: row.decorative ? "" : row.altText,
+          decorative: row.decorative,
+          caption: row.caption,
+          files: files.map((f) => ({ url: f.url, mimeType: f.mimeType, width: f.width })),
+        },
+      ];
+    });
   }
 
   /** What a visitor's browser needs to show an item, nothing more. */
@@ -289,6 +316,7 @@ export class MediaService {
           return updated;
         });
         this.discard(oldKeys);
+        this.deps.afterCommit?.(["media"]);
         return this.toView(row);
       } catch (err) {
         this.discard(stored.entries.map((e) => e.key));
@@ -313,6 +341,7 @@ export class MediaService {
       });
       return updated;
     });
+    this.deps.afterCommit?.(["media"]);
     return this.toView(row);
   }
 
@@ -333,6 +362,7 @@ export class MediaService {
       await this.audit(tx, actor, "media.deleted", id, { kind: row.kind });
     });
     this.discard((row.files as unknown as StoredEntry[]).map((e) => e.key));
+    this.deps.afterCommit?.(["media"]);
   }
 
   // ---------- internals ----------

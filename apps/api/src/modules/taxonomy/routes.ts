@@ -63,3 +63,12 @@ export function taxonomyAdminRouter(service: TaxonomyService) {
 
   return router;
 }
+
+// Mounted at /api/v1/public. No session: only categories and tags a live project uses.
+export function taxonomyPublicRouter(service: TaxonomyService) {
+  const router = Router();
+  router.get("/taxonomy", async (_req, res) => {
+    res.json(await service.listPublic());
+  });
+  return router;
+}

@@ -82,6 +82,7 @@ export function compose(
     audit,
     blob,
     usage,
+    afterCommit: overrides.afterCommit ?? refresh.dispatch,
   });
   const content = new ContentService({
     repo: new ContentRepository(prisma),
@@ -104,6 +105,7 @@ export function compose(
       projectsUsing: (field, id) => content.projectsUsing(field, id),
       rewriteTaxonomy: (tx, field, from, to) => content.rewriteTaxonomy(tx, field, from, to),
       refresh: (tags) => content.refresh(tags),
+      publishedProjectCount: (field, id) => content.publishedProjectCount(field, id),
     },
   });
   const menus = new MenuService({

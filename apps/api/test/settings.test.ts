@@ -123,6 +123,27 @@ describe("reading and saving", () => {
     expect((await a.put(`${ADMIN}/profile`).send({ hidden: ["PASSPORT"] })).status).toBe(400);
   });
 
+  it("keeps the header button empty until set, and refuses a bad target (FR-NAV-10)", async () => {
+    const a = await ownerAgent();
+    expect((await a.get(`${ADMIN}/navigation`)).body.value).toEqual({ cta: null });
+    const saved = await a
+      .put(`${ADMIN}/navigation`)
+      .send({ cta: { label: " View my work ", target: "/portfolio" } });
+    expect(saved.status).toBe(200);
+    expect(saved.body.value).toEqual({ cta: { label: "View my work", target: "/portfolio" } });
+    expect((await agent(t).get(PUBLIC)).body.settings.navigation.cta.label).toBe("View my work");
+    for (const bad of [
+      { label: "", target: "/x" },
+      { label: "x".repeat(31), target: "/x" },
+      { label: "Go", target: "http://insecure.test" },
+      { label: "Go", target: "//evil.test" },
+      { label: "Go", target: "javascript:alert(1)" },
+    ]) {
+      expect((await a.put(`${ADMIN}/navigation`).send({ cta: bad })).status, bad.target).toBe(400);
+    }
+    expect((await a.put(`${ADMIN}/navigation`).send({ cta: null })).status).toBe(200);
+  });
+
   it("changes one setting without touching the others", async () => {
     const a = await ownerAgent();
     await a.put(`${ADMIN}/site`).send({ name: "Kept" });
@@ -227,6 +248,7 @@ describe("what visitors can read (FR-SET-02, FR-SET-06)", () => {
       "brand",
       "contact",
       "locale",
+      "navigation",
       "profile",
       "site",
       "theme",
