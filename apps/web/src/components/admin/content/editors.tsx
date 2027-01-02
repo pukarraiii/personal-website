@@ -5,6 +5,7 @@ import { messages } from "../../../lib/i18n/messages";
 import { problemText } from "./problem-text";
 import { RichTextEditor } from "./rich-text-editor";
 import type { FieldsProps } from "./content-editor";
+import { ProjectFields } from "./fields/project-fields";
 import { ServiceFields } from "./fields/service-fields";
 import { TestimonialFields } from "./fields/testimonial-fields";
 
@@ -24,6 +25,7 @@ function PageFields({ content, onChange, errors }: FieldsProps) {
 
 export const FIELD_EDITORS: Partial<Record<ContentType, (props: FieldsProps) => React.ReactNode>> =
   {
+    PROJECT: (props) => <ProjectFields {...props} />,
     SERVICE: (props) => <ServiceFields {...props} />,
     TESTIMONIAL: (props) => <TestimonialFields {...props} />,
     PAGE: (props) => <PageFields {...props} />,
