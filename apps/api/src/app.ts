@@ -22,7 +22,11 @@ import {
 import { healthRouter } from "./modules/health/routes.js";
 import { overviewRouter, type OverviewService } from "./modules/insight/index.js";
 import { menusAdminRouter, menusPublicRouter, type MenuService } from "./modules/menus/index.js";
-import { taxonomyAdminRouter, type TaxonomyService } from "./modules/taxonomy/index.js";
+import {
+  taxonomyAdminRouter,
+  taxonomyPublicRouter,
+  type TaxonomyService,
+} from "./modules/taxonomy/index.js";
 import { mediaAdminRouter, mediaPublicRouter, type MediaService } from "./modules/media/index.js";
 import {
   settingsAdminRouter,
@@ -123,6 +127,7 @@ export function createApp({
   app.use("/api/v1/public", settingsPublicRouter(settings));
   app.use("/api/v1/public", mediaPublicRouter(media));
   app.use("/api/v1/public", menusPublicRouter(menus));
+  app.use("/api/v1/public", taxonomyPublicRouter(taxonomy));
 
   // Everything under /admin needs a live session with a second factor, then a permission.
   const admin = express.Router();

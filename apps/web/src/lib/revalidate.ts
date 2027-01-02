@@ -25,7 +25,7 @@ export function isAuthorized(header: string | null, secret: string | undefined):
  * Anything else is refused, so a leaked secret cannot be used to clear arbitrary caches.
  */
 const TAG_PATTERN =
-  /^(?:content(?::[a-z-]{1,32}(?::[\p{L}\p{N}\p{M}-]{1,100})?)?|settings|menus)$/u;
+  /^(?:content(?::[a-z-]{1,32}(?::[\p{L}\p{N}\p{M}-]{1,100})?)?|settings|menus|media|taxonomy)$/u;
 const MAX_TAGS = 20;
 
 export function parseTags(body: unknown): string[] | null {

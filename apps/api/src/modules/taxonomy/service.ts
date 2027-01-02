@@ -22,6 +22,8 @@ export interface ContentPort {
     to: string | null,
   ): Promise<string[]>;
   refresh(tags: string[]): void;
+  /** Live projects using a category or tag (the public lists show only those in use). */
+  publishedProjectCount(field: "categoryIds" | "tagIds", id: string): Promise<number>;
 }
 
 interface Deps {
@@ -58,6 +60,24 @@ export class TaxonomyService {
     );
   }
 
+  /** What visitors may filter by: only categories and tags a live project uses. */
+  async listPublic(): Promise<Record<TaxonomyKind, (TaxonomyRow & { projects: number })[]>> {
+    const result = {} as Record<TaxonomyKind, (TaxonomyRow & { projects: number })[]>;
+    for (const kind of ["categories", "tags"] as const) {
+      const rows = await this.repo.list(this.repo.client, kind);
+      const counted = await Promise.all(
+        rows.map(async (row) => ({
+          id: row.id,
+          name: row.name,
+          slug: row.slug,
+          projects: await this.deps.content.publishedProjectCount(fieldOf(kind), row.id),
+        })),
+      );
+      result[kind] = counted.filter((row) => row.projects > 0);
+    }
+    return result;
+  }
+
   /** Which projects use it, so the Owner can decide before deleting (FR-PRM-08). */
   async usage(kind: TaxonomyKind, id: string) {
     await this.mustFind(this.repo.client, kind, id);
@@ -90,6 +110,7 @@ export class TaxonomyService {
       await this.audit(tx, actor, kind, "taxonomy.renamed", id);
       return renamed;
     });
+    this.deps.content.refresh(["taxonomy"]);
     return { ...row, projects: (await this.deps.content.projectsUsing(fieldOf(kind), id)).length };
   }
 
@@ -110,7 +131,7 @@ export class TaxonomyService {
       await this.audit(tx, actor, kind, "taxonomy.merged", id, { into: intoId });
       return refresh;
     });
-    this.deps.content.refresh(tags);
+    this.deps.content.refresh([...tags, "taxonomy"]);
     const into = (await this.repo.find(this.repo.client, kind, intoId))!;
     return {
       ...into,
@@ -152,7 +173,7 @@ export class TaxonomyService {
       await this.audit(tx, actor, kind, "taxonomy.deleted", id, { projects: used.length });
       return refresh;
     });
-    this.deps.content.refresh(tags);
+    this.deps.content.refresh([...tags, "taxonomy"]);
   }
 
   private nameTaken() {

@@ -59,6 +59,7 @@ export class SettingsService {
       contact: this.resolve("contact", stored.contact),
       locale: this.resolve("locale", stored.locale),
       profile: this.resolve("profile", stored.profile),
+      navigation: this.resolve("navigation", stored.navigation),
     };
   }
 

@@ -147,6 +147,40 @@ export const listContentQuerySchema = z
   .strict();
 export type ListContentQuery = z.infer<typeof listContentQuerySchema>;
 
+// ---------- What visitors may ask of the public lists (FR-SVC-07, FR-PRJ-02, FR-PRJ-03, FR-HOM-05) ----------
+
+/** The public list of one type: filters by id (the web app looks a slug up in /public/taxonomy), paging by offset. */
+export const publicListQuerySchema = z
+  .object({
+    categoryId: z.uuid().optional(),
+    tagId: z.uuid().optional(),
+    audience: z.enum(["SME", "INDIVIDUAL", "ORGANISATION"]).optional(),
+    /** Only these items, in the Owner's order (featured lists, related items). */
+    ids: z
+      .string()
+      .max(50 * 37)
+      .transform((value) => value.split(",").filter(Boolean))
+      .pipe(z.array(z.uuid()).max(50))
+      .optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(100),
+    /** Where the last page ended: the number of items already seen. */
+    cursor: z.coerce.number().int().min(0).max(100_000).default(0),
+  })
+  .strict();
+export type PublicListQuery = z.infer<typeof publicListQuerySchema>;
+
+/** A batch of library items for one page (FR-MED-*): at most 50 ids. */
+export const publicMediaQuerySchema = z
+  .object({
+    ids: z
+      .string()
+      .min(1)
+      .max(50 * 37)
+      .transform((value) => value.split(",").filter(Boolean))
+      .pipe(z.array(z.uuid()).min(1).max(50)),
+  })
+  .strict();
+
 /** How many versions of an item are kept (FR-CNT-06: at least 20). */
 export const CONTENT_VERSIONS_KEPT = 20;
 /** Days an item stays in Trash before it is removed for good (FR-CNT-11, BR-05; proposed). */

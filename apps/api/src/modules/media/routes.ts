@@ -1,4 +1,9 @@
-import { listMediaQuerySchema, updateMediaSchema, uploadDetailsSchema } from "@app/shared";
+import {
+  listMediaQuerySchema,
+  publicMediaQuerySchema,
+  updateMediaSchema,
+  uploadDetailsSchema,
+} from "@app/shared";
 import busboy from "busboy";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
@@ -142,6 +147,12 @@ export function mediaAdminRouter(service: MediaService) {
 // Mounted at /api/v1/public. No session: only what a page needs to show the item.
 export function mediaPublicRouter(service: MediaService) {
   const router = Router();
+  // One call for every picture a page needs (at most 50).
+  router.get("/media", async (req, res) => {
+    const { ids } = parse(publicMediaQuerySchema, req.query);
+    res.json({ items: await service.getPublicMany(ids) });
+  });
+
   router.get("/media/:id", async (req, res) => {
     const { id } = parse(idParams, req.params);
     res.json(await service.getPublic(id));

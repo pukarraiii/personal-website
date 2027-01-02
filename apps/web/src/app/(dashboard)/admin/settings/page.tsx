@@ -5,6 +5,7 @@ import { AdminFrame } from "../../../../components/admin/admin-frame";
 import { ContactForm } from "../../../../components/admin/settings/contact-form";
 import { LocaleForm } from "../../../../components/admin/settings/locale-form";
 import { SiteForm } from "../../../../components/admin/settings/site-form";
+import { NavigationForm } from "../../../../components/admin/settings/navigation-form";
 import { ThemeForm } from "../../../../components/admin/settings/theme-form";
 import { RetryButton } from "../../../../components/auth/retry-button";
 import { Notice } from "../../../../components/forms/notice";
@@ -44,6 +45,7 @@ export default async function SettingsPage() {
           </p>
           <SiteForm initial={result.data.settings.site} />
           <ThemeForm initial={result.data.settings.theme} />
+          <NavigationForm initial={result.data.settings.navigation} />
           <ContactForm initial={result.data.settings.contact} />
           <LocaleForm initial={result.data.settings.locale} />
         </>

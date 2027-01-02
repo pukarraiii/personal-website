@@ -284,6 +284,16 @@ export const messages = {
       maintenanceOn:
         "Maintenance mode is on: visitors cannot see the website until you turn it off.",
     },
+    navigation: {
+      title: "Header button",
+      lead: "One button shown in the website header, such as a link to your work. Leave both fields empty to show no button.",
+      label: "Button text",
+      labelHint: "Up to 30 characters.",
+      target: "Goes to",
+      targetHint: "A page on this site such as /services, or a secure address (https://…).",
+      errLabel: "Enter the button text, or clear both fields.",
+      errTarget: "Use an address that starts with / or https://, or clear both fields.",
+    },
     weekdays: {
       MON: "Monday",
       TUE: "Tuesday",

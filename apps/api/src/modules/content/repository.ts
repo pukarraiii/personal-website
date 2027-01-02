@@ -1,8 +1,8 @@
-import type {
-  ContentState,
-  ContentType,
+import {
   Prisma,
-  PrismaClient,
+  type ContentState,
+  type ContentType,
+  type PrismaClient,
 } from "../../generated/prisma/client.js";
 
 /** A transaction, or the client itself: both have the same model methods. */
@@ -347,13 +347,54 @@ export class ContentRepository {
 
   // ----- public reads (BR-01: published only) -----
 
-  listPublished(db: Db, type: ContentType, limit: number) {
-    return db.contentItem.findMany({
-      where: { type, state: "PUBLISHED", publishedVersionId: { not: null } },
+  /**
+   * One page of live items in the Owner's order (BR-01: published only). The filters look inside the
+   * live copy's fields, never the working copy. Returns one more than `limit` so the caller can tell
+   * whether there is a next page.
+   */
+  async listPublished(
+    db: Db,
+    type: ContentType,
+    query: {
+      limit: number;
+      offset: number;
+      ids?: string[] | undefined;
+      categoryId?: string | undefined;
+      tagId?: string | undefined;
+      audience?: string | undefined;
+    },
+  ) {
+    const has = (field: string, value: string) =>
+      Prisma.sql`AND (v.content -> ${field}) @> to_jsonb(${value}::text)`;
+    const order = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT i.id
+      FROM content_item i
+      JOIN content_version v ON v.id = i."publishedVersionId"
+      WHERE i.type::text = ${type} AND i.state::text = 'PUBLISHED'
+        ${query.ids ? Prisma.sql`AND i.id = ANY(${query.ids}::text[])` : Prisma.empty}
+        ${query.categoryId ? has("categoryIds", query.categoryId) : Prisma.empty}
+        ${query.tagId ? has("tagIds", query.tagId) : Prisma.empty}
+        ${query.audience ? has("audience", query.audience) : Prisma.empty}
+      ORDER BY i."sortOrder" ASC, i."publishedAt" DESC, i.id ASC
+      LIMIT ${query.limit + 1} OFFSET ${query.offset}`);
+    const ids = order.map((row) => row.id);
+    const rows = await db.contentItem.findMany({
+      where: { id: { in: ids } },
       include: { publishedVersion: true },
-      orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }],
-      take: limit,
     });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  }
+
+  /** How many live projects use a category or tag (the public filter lists only those in use). */
+  async countPublishedProjectsUsing(db: Db, field: "categoryIds" | "tagIds", id: string) {
+    const rows = await db.$queryRaw<{ count: bigint }[]>`
+      SELECT COUNT(*)::bigint AS count
+      FROM content_item i
+      JOIN content_version v ON v.id = i."publishedVersionId"
+      WHERE i.type::text = 'PROJECT' AND i.state::text = 'PUBLISHED'
+        AND (v.content -> ${field}) @> to_jsonb(${id}::text)`;
+    return Number(rows[0]?.count ?? 0);
   }
 
   findPublished(db: Db, type: ContentType, slug: string) {
